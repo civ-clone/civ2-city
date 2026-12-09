@@ -14,6 +14,7 @@ const corruption_1 = require("./Rules/City/corruption");
 const cost_1 = require("./Rules/City/cost");
 const created_1 = require("./Rules/City/created");
 const destroyed_1 = require("./Rules/City/destroyed");
+const lost_1 = require("./Rules/City/lost");
 const food_exhausted_1 = require("./Rules/City/food-exhausted");
 const food_storage_1 = require("./Rules/City/food-storage");
 const grow_1 = require("./Rules/City/grow");
@@ -111,7 +112,7 @@ const register = (game) => {
         diplomacy: (0, dependenciesOf_1.default)(game),
         engine: game.engine,
         randomNumberGenerator: game.rng,
-    }), ...(0, cost_1.default)(game.cityGrowth, game.playerGovernments, game.units, game.rules), ...(0, created_1.default)(game.tileImprovements, game.cityBuilds, game.cityGrowth, game.cities, game.playerWorlds, game.rules, game.availableCityBuildItems, game.engine, game.workedTiles, game.specialists, game.availableSpecialists), ...(0, destroyed_1.default)(game.tileImprovements, game.engine, game.units, game.workedTiles, game.specialists, game.rules, game.pendingEffects), ...(0, food_exhausted_1.default)(game.engine), ...(0, food_storage_1.default)(game.rules), ...(0, grow_1.default)(game.cityGrowth, game.playerWorlds, game.workedTiles, game.specialists, game.availableSpecialists, game.engine), ...(0, growth_cost_1.default)(game.difficulty, game.clients, {
+    }), ...(0, cost_1.default)(game.cityGrowth, game.playerGovernments, game.units, game.rules), ...(0, created_1.default)(game.tileImprovements, game.cityBuilds, game.cityGrowth, game.cities, game.playerWorlds, game.rules, game.availableCityBuildItems, game.engine, game.workedTiles, game.specialists, game.availableSpecialists), ...(0, lost_1.default)(game.engine), ...(0, destroyed_1.default)(game.tileImprovements, game.engine, game.units, game.workedTiles, game.specialists, game.rules, game.pendingEffects), ...(0, food_exhausted_1.default)(game.engine), ...(0, food_storage_1.default)(game.rules), ...(0, grow_1.default)(game.cityGrowth, game.playerWorlds, game.workedTiles, game.specialists, game.availableSpecialists, game.engine), ...(0, growth_cost_1.default)(game.difficulty, game.clients, {
         cityImprovementRegistry: game.cityImprovements,
         playerRegistry: game.players,
         playerResearchRegistry: game.playerResearch,

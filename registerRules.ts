@@ -11,6 +11,7 @@ import cityCorruption from './Rules/City/corruption';
 import cityCost from './Rules/City/cost';
 import cityCreated from './Rules/City/created';
 import cityDestroyed from './Rules/City/destroyed';
+import cityLost from './Rules/City/lost';
 import cityFoodExhausted from './Rules/City/food-exhausted';
 import cityFoodStorage from './Rules/City/food-storage';
 import cityGrow from './Rules/City/grow';
@@ -150,6 +151,7 @@ export const register = (game: Game): void => {
       game.specialists,
       game.availableSpecialists
     ),
+    ...cityLost(game.engine),
     ...cityDestroyed(
       game.tileImprovements,
       game.engine,
