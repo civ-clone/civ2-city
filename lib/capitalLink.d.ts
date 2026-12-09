@@ -59,7 +59,8 @@ export type CapitalLinkResult = {
  *
  * Each player's Palaces are found once a turn, and each city's link is walked (at most 50 squares, asking each for its
  *  city, its units and its grade) once a turn, until `invalidateCapitals()`. civ2-city's rules call that when a city is
- *  founded, captured or destroyed, a city improvement is built, a road or railroad is built, pillaged or removed, or a
+ *  founded, captured or destroyed, a city improvement is built or destroyed (a Palace, or an Airport, which links a
+ *  city by air), a road or railroad is built, pillaged or removed, or a
  *  square's terrain changes, so the link follows them at once, as Civ2 works it out again on every `city_recalc`. Units
  *  are the one difference: one that moves onto or off the route is only seen when the link is next worked out.
  */

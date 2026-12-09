@@ -115,9 +115,9 @@ const getRules = (dependencies = {}) => {
         // The capital link's cost grids follow the land.
         new TerrainChanged_1.default('civ2-city:capital-link/terrain-changed', new Effect_1.default(() => capitalLink.invalidate())),
         // A Palace built, sold or destroyed, or a city with one captured or destroyed, changes the turn's capitals and
-        //  links.
+        //  links, as an Airport built or sold changes a link by air.
         new Created_2.default('civ2-city:capital-link/city-improvement-created', new Effect_1.default(() => capitalLink.invalidateCapitals())),
-        new Destroyed_1.default('civ2-city:capital-link/city-improvement-destroyed', new Criterion_1.default((improvement) => improvement instanceof Palace_1.default), new Effect_1.default(() => capitalLink.invalidateCapitals())),
+        new Destroyed_1.default('civ2-city:capital-link/city-improvement-destroyed', new Effect_1.default(() => capitalLink.invalidateCapitals())),
         new Captured_1.default('civ2-city:capital-link/captured', new Effect_1.default(() => capitalLink.invalidateCapitals())),
         new Destroyed_2.default('civ2-city:capital-link/destroyed', new Effect_1.default(() => capitalLink.invalidateCapitals())),
         new Created_1.default('civ2-city:capital-link/created', new Effect_1.default(() => capitalLink.invalidateCapitals())),
