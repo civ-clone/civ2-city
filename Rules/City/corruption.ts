@@ -37,7 +37,9 @@ import Railroad from '@civ-clone/base-tile-improvement-railroad/Railroad';
 import Removed from '@civ-clone/core-tile-improvement/Rules/Removed';
 import Road from '@civ-clone/base-tile-improvement-road/Road';
 import TileImprovement from '@civ-clone/core-tile-improvement/TileImprovement';
+import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import CityImprovementCreated from '@civ-clone/core-city-improvement/Rules/Created';
+import CityImprovementDestroyed from '@civ-clone/core-city-improvement/Rules/Destroyed';
 import Destroyed from '@civ-clone/core-city/Rules/Destroyed';
 import Courthouse from '@civ-clone/base-city-improvement-courthouse/Courthouse';
 import Criterion from '@civ-clone/core-rule/Criterion';
@@ -102,6 +104,7 @@ export const getRules = (
   | Cost
   | TerrainChanged
   | CityImprovementCreated
+  | CityImprovementDestroyed
   | Captured
   | Destroyed
   | CityCreated
@@ -223,9 +226,17 @@ export const getRules = (
       new Effect((): void => capitalLink.invalidate())
     ),
 
-    // A Palace built, or a city with one captured or destroyed, changes the turn's capitals and links.
+    // A Palace built, sold or destroyed, or a city with one captured or destroyed, changes the turn's capitals and
+    //  links.
     new CityImprovementCreated(
       'civ2-city:capital-link/city-improvement-created',
+      new Effect((): void => capitalLink.invalidateCapitals())
+    ),
+    new CityImprovementDestroyed(
+      'civ2-city:capital-link/city-improvement-destroyed',
+      new Criterion(
+        (improvement: CityImprovement): boolean => improvement instanceof Palace
+      ),
       new Effect((): void => capitalLink.invalidateCapitals())
     ),
     new Captured(

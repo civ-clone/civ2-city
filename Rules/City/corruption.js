@@ -19,7 +19,8 @@ const Railroad_1 = require("@civ-clone/base-tile-improvement-railroad/Railroad")
 const Removed_1 = require("@civ-clone/core-tile-improvement/Rules/Removed");
 const Road_1 = require("@civ-clone/base-tile-improvement-road/Road");
 const Created_2 = require("@civ-clone/core-city-improvement/Rules/Created");
-const Destroyed_1 = require("@civ-clone/core-city/Rules/Destroyed");
+const Destroyed_1 = require("@civ-clone/core-city-improvement/Rules/Destroyed");
+const Destroyed_2 = require("@civ-clone/core-city/Rules/Destroyed");
 const Courthouse_1 = require("@civ-clone/base-city-improvement-courthouse/Courthouse");
 const Criterion_1 = require("@civ-clone/core-rule/Criterion");
 const Description_1 = require("@civ-clone/core-rule/Description");
@@ -113,10 +114,12 @@ const getRules = (dependencies = {}) => {
         })),
         // The capital link's cost grids follow the land.
         new TerrainChanged_1.default('civ2-city:capital-link/terrain-changed', new Effect_1.default(() => capitalLink.invalidate())),
-        // A Palace built, or a city with one captured or destroyed, changes the turn's capitals and links.
+        // A Palace built, sold or destroyed, or a city with one captured or destroyed, changes the turn's capitals and
+        //  links.
         new Created_2.default('civ2-city:capital-link/city-improvement-created', new Effect_1.default(() => capitalLink.invalidateCapitals())),
+        new Destroyed_1.default('civ2-city:capital-link/city-improvement-destroyed', new Criterion_1.default((improvement) => improvement instanceof Palace_1.default), new Effect_1.default(() => capitalLink.invalidateCapitals())),
         new Captured_1.default('civ2-city:capital-link/captured', new Effect_1.default(() => capitalLink.invalidateCapitals())),
-        new Destroyed_1.default('civ2-city:capital-link/destroyed', new Effect_1.default(() => capitalLink.invalidateCapitals())),
+        new Destroyed_2.default('civ2-city:capital-link/destroyed', new Effect_1.default(() => capitalLink.invalidateCapitals())),
         new Created_1.default('civ2-city:capital-link/created', new Effect_1.default(() => capitalLink.invalidateCapitals())),
         // A road or railroad built, pillaged or removed changes the links at once, as Civ2 works the link out again on
         //  every `city_recalc`.
