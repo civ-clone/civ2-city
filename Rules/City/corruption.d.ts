@@ -10,6 +10,7 @@ import Built from '@civ-clone/core-tile-improvement/Rules/Built';
 import Captured from '@civ-clone/core-city/Rules/Captured';
 import CityCreated from '@civ-clone/core-city/Rules/Created';
 import CityImprovementCreated from '@civ-clone/core-city-improvement/Rules/Created';
+import CityImprovementDestroyed from '@civ-clone/core-city-improvement/Rules/Destroyed';
 import Destroyed from '@civ-clone/core-city/Rules/Destroyed';
 import TerrainChanged from '@civ-clone/core-world/Rules/TerrainChanged';
 import YieldRule from '@civ-clone/core-city/Rules/Yield';
@@ -39,6 +40,7 @@ export declare const getRules: (
   | Cost
   | TerrainChanged
   | CityImprovementCreated
+  | CityImprovementDestroyed
   | Captured
   | Destroyed
   | CityCreated
