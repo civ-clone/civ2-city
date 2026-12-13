@@ -5,6 +5,7 @@ import build, {
   UNIT,
   WONDER,
   categoryOf,
+  goesInOnce,
   shieldsAfterChange,
 } from '../Rules/City/build';
 import { Entertainer, Scientist, TaxCollector } from '../Specialists';
@@ -57,6 +58,13 @@ describe('what a city builds', (): void => {
     expect(categoryOf(Pyramids)).equal(WONDER);
     // Capitalization is improvement 38, past `-0x22`: the Wonders' category.
     expect(categoryOf(Capitalization)).equal(WONDER);
+  });
+
+  it('lines up an improvement or a Wonder once, and Capitalization and units as often as you like (civ-clone/web-renderer#949)', (): void => {
+    expect(goesInOnce(Temple)).true;
+    expect(goesInOnce(Pyramids)).true;
+    expect(goesInOnce(Capitalization)).false;
+    expect(goesInOnce(Warriors)).false;
   });
 
   it('loses half the box, rounded down, on a person’s change of category', (): void => {

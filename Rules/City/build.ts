@@ -12,6 +12,7 @@ import {
 } from '@civ-clone/core-rule/RuleRegistry';
 import { IBuildable as Buildable } from '@civ-clone/core-city-build/Buildable';
 import BuildCategory from '@civ-clone/core-city-build/Rules/BuildCategory';
+import BuildOnce from '@civ-clone/core-city-build/Rules/BuildOnce';
 import BuildOverflow from '@civ-clone/core-city-build/Rules/BuildOverflow';
 import Capitalization from '@civ-clone/base-city-improvement-capitalization/Capitalization';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
@@ -57,6 +58,13 @@ export const categoryOf = (item: Buildable): string | null => {
 };
 
 /**
+ * Whether `item` goes in a city's build line once (civ-clone/web-renderer#949): an improvement or a Wonder, which a city
+ *  has one of. Capitalization repeats, as Civ2 builds it on and on; so do units and spaceship parts.
+ */
+export const goesInOnce = (item: Buildable): boolean =>
+  isA(item, CityImprovement) && !isA(item, Capitalization);
+
+/**
  * What a change of production keeps (`city_shields_after_change` ~2364): on a change to another category, the box
  *  loses @COSMIC's change penalty per cent, rounded down (`box - penalty × box / 100`), except on Chieftain. Asked from
  *  the box and the item the turn started with (`city_save_build_state`), so changing back restores it.
@@ -70,15 +78,22 @@ export const getRules: (
   clientRegistry?: ClientRegistry,
   gameDifficultyRegistry?: GameDifficultyRegistry,
   ruleRegistry?: RuleRegistry
-) => (BuildCategory | BuildOverflow | ProductionChanged)[] = (
+) => (BuildCategory | BuildOnce | BuildOverflow | ProductionChanged)[] = (
   clientRegistry: ClientRegistry = clientRegistryInstance,
   gameDifficultyRegistry: GameDifficultyRegistry = gameDifficultyRegistryInstance,
   ruleRegistry: RuleRegistry = ruleRegistryInstance
-): (BuildCategory | BuildOverflow | ProductionChanged)[] => [
+): (BuildCategory | BuildOnce | BuildOverflow | ProductionChanged)[] => [
   new BuildCategory(
     'civ2-city:city/build-category',
     new Criterion((item: Buildable): boolean => categoryOf(item) !== null),
     new Effect((item: Buildable): string => categoryOf(item)!)
+  ),
+
+  // Civ2 has no queue; this follows its rule that a city has one of each improvement and Wonder.
+  new BuildOnce(
+    'civ2-city:city/build-once/improvements',
+    new Criterion(goesInOnce),
+    new Effect((): boolean => true)
   ),
 
   // `city_process_production` (city_production.cpp ~3003): a computer player's completed unit or improvement takes its
