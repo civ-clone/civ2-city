@@ -81,6 +81,7 @@ import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import { UnitRegistry } from '@civ-clone/core-unit/UnitRegistry';
 import Veteran from '@civ-clone/base-unit-improvement-veteran/UnitImprovements/Veteran';
+import { grantPromotion } from '@civ-clone/core-unit-promotion/promotions';
 import {
   PendingEffectRegistry,
   instance as pendingEffectRegistryInstance,
@@ -528,7 +529,10 @@ export const captureRules = (
             if (
               isVeteranPartisan(odds, odds >= 1 ? randomNumberGenerator() : 0)
             ) {
-              unitImprovementRegistry.register(new Veteran(partisan));
+              grantPromotion(partisan, Veteran, 'event', {
+                ruleRegistry,
+                unitImprovementRegistry,
+              });
             }
 
             created.push(partisan);

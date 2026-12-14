@@ -45,6 +45,7 @@ import Unit from '@civ-clone/core-unit/Unit';
 import UnitImprovementRegistry from '@civ-clone/core-unit-improvement/UnitImprovementRegistry';
 import UnitRegistry from '@civ-clone/core-unit/UnitRegistry';
 import Veteran from '@civ-clone/base-unit-improvement-veteran/UnitImprovements/Veteran';
+import { GrantPromotion } from '@civ-clone/core-unit-promotion/Rules/GrantPromotion';
 import WorkedTileRegistry from '@civ-clone/core-city/WorkedTileRegistry';
 import World from '@civ-clone/core-world/World';
 import captured from '../Rules/City/captured';
@@ -188,12 +189,14 @@ const setUp = async ({
   escapeCost = 0,
   humanLoser = false,
   destroyCity = false,
+  reputation = 0,
 }: {
   loserAdvances?: (typeof Advance)[];
   loserGold?: number;
   escapeCost?: number;
   humanLoser?: boolean;
   destroyCity?: boolean;
+  reputation?: number;
 } = {}) => {
   const ruleRegistry = new RuleRegistry(),
     cityRegistry = new CityRegistry(),
@@ -279,6 +282,7 @@ const setUp = async ({
         tileImprovementRegistry,
         unitImprovementRegistry,
         randomNumberGenerator: () => 0.5,
+        reputation: () => reputation,
       }
     ).filter((rule) =>
       [
@@ -534,6 +538,46 @@ describe('city:captured partisans', (): void => {
     expect(rising[2] === loser).true;
     expect((rising[3] as Unit[]).length).equal(6);
     expect(rising[4] === captor).true;
+  });
+
+  it("makes them veterans through the game's GrantPromotion rules, for the event", async (): Promise<void> => {
+    // Reputation 7: odds 3, and a roll of 0.5 is 2 of 0 to 3, so each Partisan is a veteran.
+    const {
+        city,
+        captor,
+        loser,
+        unitImprovementRegistry,
+        unitRegistry,
+        ruleRegistry,
+      } = await setUp({ reputation: 7 }),
+      asked: unknown[][] = [];
+
+    ruleRegistry.register(
+      new GrantPromotion(
+        new Effect((unit: Unit, P: unknown, cause: string): undefined => {
+          asked.push([unit, P, cause]);
+
+          return undefined;
+        })
+      )
+    );
+
+    city.capture(captor);
+
+    const partisans = partisansOf(unitRegistry, loser);
+
+    expect(partisans.length).greaterThan(0);
+    expect(asked).eql(
+      partisans.map((partisan) => [partisan, Veteran, 'event'])
+    );
+    partisans.forEach(
+      (partisan) =>
+        expect(
+          unitImprovementRegistry
+            .getByUnit(partisan)
+            .some((improvement) => improvement instanceof Veteran)
+        ).true
+    );
   });
 
   it("counts them by the ranks from before a civil war's split (`_partisans` :5254, turn-start ranks)", async (): Promise<void> => {
