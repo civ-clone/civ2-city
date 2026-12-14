@@ -41,8 +41,11 @@ const getRules = (unitRegistry = UnitRegistry_1.instance, cityGrowthRegistry = C
         }
         cityGrowthRegistry.getByCity(capturedCity).setCost();
     })),
-    new Captured_1.default('civ2-city:city/captured/emit', new Effect_1.default((capturedCity, capturingPlayer, player) => {
-        engine.emit('city:captured', capturedCity, capturingPlayer, player);
+    new Captured_1.default('civ2-city:city/captured/emit', 
+    // The cause goes with it, so a listener can tell a conquest from a city incited to revolt, which is told of
+    //  as that (`city:incited`, civ-clone/web-renderer#1080).
+    new Effect_1.default((capturedCity, capturingPlayer, player, cause) => {
+        engine.emit('city:captured', capturedCity, capturingPlayer, player, cause);
     })),
     // Plunder (`High`, then after every `Normal` rule), the units the city supported (`Normal`, here: after the shrink,
     //  which may have destroyed the city and its units with it, as `city_delete` does) and Partisans (after `Normal`).
