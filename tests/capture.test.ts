@@ -341,11 +341,23 @@ describe('city:captured plunder', (): void => {
 
     const [plundered] = events.filter(([name]) => name === 'city:plundered');
 
-    expect(plundered.length).equal(5);
+    expect(plundered.length).equal(6);
     expect(plundered[1] === city).true;
     expect(plundered[2] === captor).true;
     expect(plundered[3] === loser).true;
     expect(plundered[4]).equal(200);
+    expect(plundered[5]).equal(null);
+  });
+
+  it('says what caused the capture, so an incitement can be told as one (civ-clone/web-renderer#1612)', async (): Promise<void> => {
+    const cause = {},
+      { city, captor, events } = await setUp();
+
+    city.capture(captor, cause);
+
+    const [plundered] = events.filter(([name]) => name === 'city:plundered');
+
+    expect(plundered[5] === cause).true;
   });
 
   it('moves the whole share when there is enough', async (): Promise<void> => {

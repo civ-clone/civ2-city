@@ -310,47 +310,57 @@ export const captureRules = (
     new Captured(
       'civ2-city:city/captured/plunder',
       new Priority(plunderPriority),
-      new Effect((city: City, captor: Player, loser: Player): void => {
-        const snapshot = snapshots.get(city);
+      new Effect(
+        (city: City, captor: Player, loser: Player, cause: unknown): void => {
+          const snapshot = snapshots.get(city);
 
-        if (!snapshot) {
-          return;
+          if (!snapshot) {
+            return;
+          }
+
+          // The loser's gold is read when the plunder is taken, so a Palace escape a person has yet to answer (civ2-city-
+          //  improvement, `waitBeforePlunder`) is paid for first, as `city_capture_aftermath` (:5462-5475) does.
+          const take = (): void => {
+              const loserGold = goldOf(loser);
+
+              if (loserGold === null) {
+                return;
+              }
+
+              const amount = plunder(snapshot.share, loserGold.value());
+
+              loserGold.subtract(amount);
+
+              if (!isBarbarian(captor)) {
+                goldOf(captor)?.add(amount);
+              }
+
+              if (amount !== 0) {
+                // With the capture's cause, so a listener can tell an incitement from a conquest (civ-clone/web-renderer#1612).
+                engine.emit(
+                  'city:plundered',
+                  city,
+                  captor,
+                  loser,
+                  amount,
+                  cause
+                );
+              }
+            },
+            pending = waitingBeforePlunder.get(city);
+
+          waitingBeforePlunder.delete(city);
+
+          if (!pending || pending.length === 0) {
+            take();
+
+            return;
+          }
+
+          // Settled, not resolved: a rejected answer doesn't take the plunder before the others are in.
+          Promise.allSettled(pending).then(take);
         }
-
-        // The loser's gold is read when the plunder is taken, so a Palace escape a person has yet to answer (civ2-city-
-        //  improvement, `waitBeforePlunder`) is paid for first, as `city_capture_aftermath` (:5462-5475) does.
-        const take = (): void => {
-            const loserGold = goldOf(loser);
-
-            if (loserGold === null) {
-              return;
-            }
-
-            const amount = plunder(snapshot.share, loserGold.value());
-
-            loserGold.subtract(amount);
-
-            if (!isBarbarian(captor)) {
-              goldOf(captor)?.add(amount);
-            }
-
-            if (amount !== 0) {
-              engine.emit('city:plundered', city, captor, loser, amount);
-            }
-          },
-          pending = waitingBeforePlunder.get(city);
-
-        waitingBeforePlunder.delete(city);
-
-        if (!pending || pending.length === 0) {
-          take();
-
-          return;
-        }
-
-        // Settled, not resolved: a rejected answer doesn't take the plunder before the others are in.
-        Promise.allSettled(pending).then(take);
-      })
+      )
     ),
 
     // `_rehome_units` (:5114), after the city has shrunk and only if it's still there: of the units the city
