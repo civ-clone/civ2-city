@@ -12,6 +12,7 @@ import CityCreated from '@civ-clone/core-city/Rules/Created';
 import CityImprovementCreated from '@civ-clone/core-city-improvement/Rules/Created';
 import CityImprovementDestroyed from '@civ-clone/core-city-improvement/Rules/Destroyed';
 import Destroyed from '@civ-clone/core-city/Rules/Destroyed';
+import Transferred from '@civ-clone/core-city/Rules/Transferred';
 import TerrainChanged from '@civ-clone/core-world/Rules/TerrainChanged';
 import YieldRule from '@civ-clone/core-city/Rules/Yield';
 export interface CorruptionDependencies extends CapitalLinkDependencies {
@@ -42,6 +43,7 @@ export declare const getRules: (
   | CityImprovementCreated
   | CityImprovementDestroyed
   | Captured
+  | Transferred
   | Destroyed
   | CityCreated
   | Built

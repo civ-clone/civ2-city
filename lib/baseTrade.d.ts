@@ -10,7 +10,7 @@ import YieldRule from '@civ-clone/core-city/Rules/Yield';
  * Kept as a pending effect on the city (saved like any other, with the value as a string), written only by
  *  `storeBaseTrade`, which civ2-city calls at two points: as the city's yields are processed at the start of its
  *  player's turn (`ProcessYield`, as `city_process_turn`'s `city_recalc`, `:4470`), and when it is captured
- *  (`Captured`), so its new owner's corruption counts at once. It is forgotten when the city is destroyed.
+ *  or handed over (`Captured`, `Transferred`), so its new owner's corruption counts at once. It is forgotten when the city is destroyed.
  *
  * **A deviation, on purpose:** the original rewrites `base_trade` on every `city_recalc`, which includes opening a
  *  city's window and many moves of units. Here asking a city's yields never writes it, so nothing a client looks at,
@@ -49,7 +49,7 @@ export declare const baseTradeOf: (
   dependencies?: BaseTradeDependencies
 ) => number;
 /**
- * Works `city`'s base trade out now and keeps it: at the city's processing and its capture only. At the processing it
+ * Works `city`'s base trade out now and keeps it: at the city's processing, and as it is captured or handed over. At the processing it
  *  is worked out as the city's trade is processed, after its food and shields have been (a city that grew or finished
  *  a building has changed since its yields were asked for), as the original's second `city_recalc` (`city.cpp:4491`)
  *  leaves it.

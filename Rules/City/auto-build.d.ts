@@ -6,6 +6,7 @@ import BuildingCancelled from '@civ-clone/core-city-build/Rules/BulidingCancelle
 import BuildingComplete from '@civ-clone/core-city-build/Rules/BulidingComplete';
 import Captured from '@civ-clone/core-city/Rules/Captured';
 import Destroyed from '@civ-clone/core-city/Rules/Destroyed';
+import Transferred from '@civ-clone/core-city/Rules/Transferred';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 export interface AutoBuildDependencies {
   cityBuildRegistry?: CityBuildRegistry;
@@ -44,6 +45,7 @@ export declare const getRules: (
   | BuildingCancelled
   | TurnStart
   | Captured
+  | Transferred
   | Destroyed
 )[];
 export default getRules;

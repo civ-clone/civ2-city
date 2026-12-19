@@ -26,6 +26,7 @@ import Captured from '@civ-clone/core-city/Rules/Captured';
 import City from '@civ-clone/core-city/City';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
 import Destroyed from '@civ-clone/core-city/Rules/Destroyed';
+import Transferred from '@civ-clone/core-city/Rules/Transferred';
 import Effect from '@civ-clone/core-rule/Effect';
 import Player from '@civ-clone/core-player/Player';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
@@ -71,6 +72,7 @@ export const getRules = (
   | BuildingCancelled
   | TurnStart
   | Captured
+  | Transferred
   | Destroyed
 )[] => {
   const choose = (cityBuild: CityBuild): boolean =>
@@ -138,6 +140,14 @@ export const getRules = (
     // A captured city is taken off Auto (`civ2-city:city/captured/stop-auto`), and its mode goes with it.
     new Captured(
       'civ2-city:city/captured/auto-mode',
+      new Effect((city: City): void =>
+        forgetAutoMode(city, pendingEffectRegistry)
+      )
+    ),
+
+    // As is one handed over: the order was its last owner's.
+    new Transferred(
+      'civ2-city:city/transferred/auto-mode',
       new Effect((city: City): void =>
         forgetAutoMode(city, pendingEffectRegistry)
       )

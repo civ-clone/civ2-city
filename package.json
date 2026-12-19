@@ -1,6 +1,6 @@
 {
   "name": "@civ-clone/civ2-city",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "description": "Civilization II's cities: founding, the 21 squares a city works, growth and famine with Civ2's food box, unit support, specialists and corruption, on base-city-lifecycle.",
   "main": "index.js",
   "repository": "git@github.com:civ-clone/civ2-city.git",
@@ -157,7 +157,7 @@
     "@civ-clone/civ2-government": "github:civ-clone/civ2-government",
     "@civ-clone/civ2-rules": "github:civ-clone/civ2-rules",
     "@civ-clone/civ2-world": "github:civ-clone/civ2-world",
-    "@civ-clone/core-city": "^0.1.27",
+    "@civ-clone/core-city": "^0.1.28",
     "@civ-clone/core-city-build": "^0.1.27",
     "@civ-clone/core-city-growth": "^0.1.6",
     "@civ-clone/core-city-improvement": "^0.1.9",

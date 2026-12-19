@@ -4,6 +4,7 @@ import { RuleRegistry } from '@civ-clone/core-rule/RuleRegistry';
 import CapitalLink from '../../lib/capitalLink';
 import Captured from '@civ-clone/core-city/Rules/Captured';
 import Destroyed from '@civ-clone/core-city/Rules/Destroyed';
+import Transferred from '@civ-clone/core-city/Rules/Transferred';
 import ProcessYield from '@civ-clone/core-city/Rules/ProcessYield';
 import TradeRouteLimit from '@civ-clone/base-city-trade-route/Rules/TradeRouteLimit';
 import YieldRule from '@civ-clone/core-city/Rules/Yield';
@@ -36,5 +37,6 @@ export declare const getRules: ({
   | Captured
   | TradeRouteLimit
   | Destroyed
+  | Transferred
 )[];
 export default getRules;

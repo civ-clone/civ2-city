@@ -29,6 +29,7 @@ import City from '@civ-clone/core-city/City';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Description from '@civ-clone/core-rule/Description';
 import Destroyed from '@civ-clone/core-city/Rules/Destroyed';
+import Transferred from '@civ-clone/core-city/Rules/Transferred';
 import Effect from '@civ-clone/core-rule/Effect';
 import { Low } from '@civ-clone/core-rule/Priorities';
 import Priority from '@civ-clone/core-rule/Priority';
@@ -72,6 +73,7 @@ export const getRules = ({
   | Captured
   | TradeRouteLimit
   | Destroyed
+  | Transferred
 )[] => {
   const income: YieldRule =
     // `city_calc_trade_happiness` (`city.cpp:3667-3690`): each route adds trade worked out from this city's trade after
@@ -150,6 +152,14 @@ export const getRules = ({
           return;
         }
 
+        storeBaseTrade(city, { pendingEffectRegistry });
+      })
+    ),
+    // And that of one handed over, in a civil war or on a deal.
+    new Transferred(
+      'civ2-city:city/transferred/base-trade',
+      new Low(),
+      new Effect((city: City): void => {
         storeBaseTrade(city, { pendingEffectRegistry });
       })
     ),
