@@ -11,6 +11,7 @@ const Captured_1 = require("@civ-clone/core-city/Rules/Captured");
 const Criterion_1 = require("@civ-clone/core-rule/Criterion");
 const Description_1 = require("@civ-clone/core-rule/Description");
 const Destroyed_1 = require("@civ-clone/core-city/Rules/Destroyed");
+const Transferred_1 = require("@civ-clone/core-city/Rules/Transferred");
 const Effect_1 = require("@civ-clone/core-rule/Effect");
 const Priorities_1 = require("@civ-clone/core-rule/Priorities");
 const Priority_1 = require("@civ-clone/core-rule/Priority");
@@ -74,6 +75,10 @@ const getRules = ({ capitalLink, pendingEffectRegistry = core_pending_effect_1.i
             if (city.destroyed()) {
                 return;
             }
+            (0, baseTrade_1.storeBaseTrade)(city, { pendingEffectRegistry });
+        })),
+        // And that of one handed over, in a civil war or on a deal.
+        new Transferred_1.default('civ2-city:city/transferred/base-trade', new Priorities_1.Low(), new Effect_1.default((city) => {
             (0, baseTrade_1.storeBaseTrade)(city, { pendingEffectRegistry });
         })),
         new TradeRouteLimit_1.default('civ2-city:city/trade-route-limit', new Effect_1.default(() => tradeRoutes_1.tradeRoutesPerCity)),

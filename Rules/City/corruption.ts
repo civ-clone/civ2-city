@@ -40,6 +40,7 @@ import TileImprovement from '@civ-clone/core-tile-improvement/TileImprovement';
 import CityImprovementCreated from '@civ-clone/core-city-improvement/Rules/Created';
 import CityImprovementDestroyed from '@civ-clone/core-city-improvement/Rules/Destroyed';
 import Destroyed from '@civ-clone/core-city/Rules/Destroyed';
+import Transferred from '@civ-clone/core-city/Rules/Transferred';
 import Courthouse from '@civ-clone/base-city-improvement-courthouse/Courthouse';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Description from '@civ-clone/core-rule/Description';
@@ -105,6 +106,7 @@ export const getRules = (
   | CityImprovementCreated
   | CityImprovementDestroyed
   | Captured
+  | Transferred
   | Destroyed
   | CityCreated
   | Built
@@ -225,7 +227,7 @@ export const getRules = (
       new Effect((): void => capitalLink.invalidate())
     ),
 
-    // A Palace built, sold or destroyed, or a city with one captured or destroyed, changes the turn's capitals and
+    // A Palace built, sold or destroyed, or a city with one captured, handed over or destroyed, changes the turn's capitals and
     //  links, as an Airport built or sold changes a link by air.
     new CityImprovementCreated(
       'civ2-city:capital-link/city-improvement-created',
@@ -237,6 +239,10 @@ export const getRules = (
     ),
     new Captured(
       'civ2-city:capital-link/captured',
+      new Effect((): void => capitalLink.invalidateCapitals())
+    ),
+    new Transferred(
+      'civ2-city:capital-link/transferred',
       new Effect((): void => capitalLink.invalidateCapitals())
     ),
     new Destroyed(

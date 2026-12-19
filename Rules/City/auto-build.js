@@ -10,6 +10,7 @@ const BulidingCancelled_1 = require("@civ-clone/core-city-build/Rules/BulidingCa
 const BulidingComplete_1 = require("@civ-clone/core-city-build/Rules/BulidingComplete");
 const Captured_1 = require("@civ-clone/core-city/Rules/Captured");
 const Destroyed_1 = require("@civ-clone/core-city/Rules/Destroyed");
+const Transferred_1 = require("@civ-clone/core-city/Rules/Transferred");
 const Effect_1 = require("@civ-clone/core-rule/Effect");
 const TurnStart_1 = require("@civ-clone/core-player/Rules/TurnStart");
 const Unit_1 = require("@civ-clone/core-unit/Unit");
@@ -56,6 +57,8 @@ const getRules = ({ cityBuildRegistry = CityBuildRegistry_1.instance, cityRegist
         }))),
         // A captured city is taken off Auto (`civ2-city:city/captured/stop-auto`), and its mode goes with it.
         new Captured_1.default('civ2-city:city/captured/auto-mode', new Effect_1.default((city) => (0, autoMode_1.forgetAutoMode)(city, pendingEffectRegistry))),
+        // As is one handed over: the order was its last owner's.
+        new Transferred_1.default('civ2-city:city/transferred/auto-mode', new Effect_1.default((city) => (0, autoMode_1.forgetAutoMode)(city, pendingEffectRegistry))),
         new Destroyed_1.default('civ2-city:city/destroyed/auto-mode', new Effect_1.default((city) => (0, autoMode_1.forgetAutoMode)(city, pendingEffectRegistry))),
     ];
 };
