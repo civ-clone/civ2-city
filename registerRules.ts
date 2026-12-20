@@ -32,6 +32,7 @@ import cityIncited from './Rules/City/incited';
 import dependenciesOf from '@civ-clone/civ2-diplomacy/lib/dependenciesOf';
 import unitTradeRouteEstablished from './Rules/Unit/trade-route-established';
 import cityYield from './Rules/City/yield';
+import treasuryIncome from './Rules/Treasury/income';
 import governmentTerms from './Rules/Government/terms';
 import playerAction from './Rules/Player/action';
 import playerTurnStart from './Rules/Player/turn-start';
@@ -185,6 +186,12 @@ export const register = (game: Game): void => {
       game.units,
       game.rules,
       game.playerTreasuries,
+      game.playerGovernments
+    ),
+    ...treasuryIncome(
+      game.cities,
+      game.cityBuilds,
+      game.rules,
       game.playerGovernments
     ),
     ...cityBuild(game.clients, game.difficulty, game.rules),
