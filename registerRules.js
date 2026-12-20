@@ -35,6 +35,7 @@ const incited_1 = require("./Rules/City/incited");
 const dependenciesOf_1 = require("@civ-clone/civ2-diplomacy/lib/dependenciesOf");
 const trade_route_established_1 = require("./Rules/Unit/trade-route-established");
 const yield_1 = require("./Rules/City/yield");
+const income_1 = require("./Rules/Treasury/income");
 const terms_1 = require("./Rules/Government/terms");
 const action_1 = require("./Rules/Player/action");
 const turn_start_1 = require("./Rules/Player/turn-start");
@@ -119,7 +120,7 @@ const register = (game) => {
         ruleRegistry: game.rules,
         turn: game.turn,
         wonderRegistry: game.wonders,
-    }), ...(0, process_yield_1.default)(game.cityBuilds, game.cityGrowth, game.units, game.rules, game.playerTreasuries, game.playerGovernments), ...(0, build_1.default)(game.clients, game.difficulty, game.rules), ...(0, specialist_available_1.default)(game.cityGrowth), ...(0, renamed_1.default)(game.cityNames), ...(0, shrink_1.default)(game.workedTiles, game.specialists, game.engine), ...(0, tile_yield_1.default)(game.tileImprovements, game.playerGovernments, game.playerResearch, game.pendingEffects), ...(0, tiles_1.default)(), ...(0, trade_routes_1.default)({
+    }), ...(0, process_yield_1.default)(game.cityBuilds, game.cityGrowth, game.units, game.rules, game.playerTreasuries, game.playerGovernments), ...(0, income_1.default)(game.cities, game.cityBuilds, game.rules, game.playerGovernments), ...(0, build_1.default)(game.clients, game.difficulty, game.rules), ...(0, specialist_available_1.default)(game.cityGrowth), ...(0, renamed_1.default)(game.cityNames), ...(0, shrink_1.default)(game.workedTiles, game.specialists, game.engine), ...(0, tile_yield_1.default)(game.tileImprovements, game.playerGovernments, game.playerResearch, game.pendingEffects), ...(0, tiles_1.default)(), ...(0, trade_routes_1.default)({
         capitalLink,
         pendingEffectRegistry: game.pendingEffects,
         ruleRegistry: game.rules,
