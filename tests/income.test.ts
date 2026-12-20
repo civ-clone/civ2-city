@@ -7,7 +7,12 @@ import Gold from '@civ-clone/base-city-yield-gold/Gold';
 import Player from '@civ-clone/core-player/Player';
 import PlayerGovernmentRegistry from '@civ-clone/core-government/PlayerGovernmentRegistry';
 import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
-import { Production } from '../Yields';
+import { Anarchy, Monarchy } from '../Governments';
+import { Production, UnitSupportProduction, Waste } from '../Yields';
+import CivilDisorder from '@civ-clone/core-city-happiness/Rules/CivilDisorder';
+import Effect from '@civ-clone/core-rule/Effect';
+import PlayerGovernment from '@civ-clone/core-government/PlayerGovernment';
+import capitalizationGoldOf from '../lib/capitalizationGold';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import Yield from '@civ-clone/core-yield/Yield';
 import { expect } from 'chai';
@@ -51,5 +56,74 @@ describe('treasury/income/capitalization', (): void => {
     expect(
       new PlayerTreasury(player, Yield, undefined, ruleRegistry).income()
     ).eql([]);
+  });
+});
+
+describe('capitalizationGoldOf', (): void => {
+  const player = new Player(),
+    city = (...yields: Yield[]): City =>
+      instanceOf(City, { player: () => player, yields: () => yields }),
+    governed = (Government: typeof Anarchy | null) => {
+      const registry = new PlayerGovernmentRegistry();
+
+      if (Government !== null) {
+        const playerGovernment = new PlayerGovernment(player);
+
+        playerGovernment.set(new Government());
+        registry.register(playerGovernment);
+      }
+
+      return registry;
+    };
+
+  it('is the shields left after units are supported and waste, as they are paid', (): void => {
+    expect(
+      capitalizationGoldOf(
+        city(new Production(6), new UnitSupportProduction(2), new Waste(1)),
+        new RuleRegistry(),
+        governed(null)
+      )
+    ).equal(3);
+  });
+
+  it('is never less than nothing', (): void => {
+    expect(
+      capitalizationGoldOf(
+        city(new Production(1), new UnitSupportProduction(3)),
+        new RuleRegistry(),
+        governed(null)
+      )
+    ).equal(0);
+  });
+
+  it('is nothing under Anarchy', (): void => {
+    expect(
+      capitalizationGoldOf(
+        city(new Production(6)),
+        new RuleRegistry(),
+        governed(Anarchy)
+      )
+    ).equal(0);
+    expect(
+      capitalizationGoldOf(
+        city(new Production(6)),
+        new RuleRegistry(),
+        governed(Monarchy)
+      )
+    ).equal(6);
+  });
+
+  it('is nothing in civil disorder', (): void => {
+    const ruleRegistry = new RuleRegistry();
+
+    ruleRegistry.register(new CivilDisorder(new Effect(() => true)));
+
+    expect(
+      capitalizationGoldOf(
+        city(new Production(6)),
+        ruleRegistry,
+        governed(null)
+      )
+    ).equal(0);
   });
 });
