@@ -18,6 +18,7 @@ import { TileImprovementRegistry } from '@civ-clone/core-tile-improvement/TileIm
 import { UnitRegistry } from '@civ-clone/core-unit/UnitRegistry';
 import { WonderRegistry } from '@civ-clone/core-wonder/WonderRegistry';
 import City from '@civ-clone/core-city/City';
+import { TraitRegistry } from '@civ-clone/core-civilization/TraitRegistry';
 import { SpaceshipRegistry } from '@civ-clone/core-spaceship/SpaceshipRegistry';
 import Player from '@civ-clone/core-player/Player';
 import Yield from '@civ-clone/core-yield/Yield';
@@ -45,6 +46,7 @@ export interface ChooseProductionDependencies {
   spaceshipRegistry?: SpaceshipRegistry;
   specialistRegistry?: SpecialistRegistry;
   tileImprovementRegistry?: TileImprovementRegistry;
+  traitRegistry?: TraitRegistry;
   unitRegistry?: UnitRegistry;
   wonderRegistry?: WonderRegistry;
   /**
@@ -69,9 +71,15 @@ export interface ChooseProductionDependencies {
   bestHuman?: (player: Player) => Player | null;
 }
 /** The leader's `attack`: 1 Aggressive, −1 Friendly (rational), 0 otherwise (as civ2-diplomacy reads it). */
-export declare const attackOf: (player: Player) => number;
+export declare const attackOf: (
+  player: Player,
+  traitRegistry?: TraitRegistry
+) => number;
 /** The leader's `civilize`: 1 Civilized, −1 Militaristic, 0 otherwise (as civ2-player reads it). */
-export declare const civilizeOf: (player: Player) => number;
+export declare const civilizeOf: (
+  player: Player,
+  traitRegistry?: TraitRegistry
+) => number;
 /**
  * What `city_choose_production` surveys (`src/auto/city_production.cpp` ~2095 and its parts `_scan_tiles`,
  *  `_survey_cities`, `_defense_need`; richardpenman/civ2@49f26ec), from a game. `yields` are the city's, worked out once
