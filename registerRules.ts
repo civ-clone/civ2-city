@@ -84,6 +84,7 @@ export const register = (game: Game): void => {
       spaceshipRegistry: game.spaceships,
       specialistRegistry: game.specialists,
       tileImprovementRegistry: game.tileImprovements,
+      traitRegistry: game.traits,
       unitRegistry: game.units,
       wonderRegistry: game.wonders,
     }),

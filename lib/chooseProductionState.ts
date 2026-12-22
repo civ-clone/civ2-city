@@ -105,15 +105,20 @@ import {
   CitizenState,
   calculateCitizenState,
 } from '@civ-clone/base-city-happiness/lib/calculateCitizenState';
-import Civilized from '@civ-clone/base-leader-trait-militarism/Militarism/Civilized';
-import Aggressive from '@civ-clone/base-leader-trait-aggression/Aggression/Aggressive';
+import {
+  AggressionScale,
+  MilitarismScale,
+} from '@civ-clone/core-civilization/LeaderScale';
+import {
+  TraitRegistry,
+  instance as traitRegistryInstance,
+} from '@civ-clone/core-civilization/TraitRegistry';
 import CruiseMissile from '@civ-clone/base-unit-cruisemissile/CruiseMissile';
 import Cruiser from '@civ-clone/base-unit-cruiser/Cruiser';
 import Destroyer from '@civ-clone/base-unit-destroyer/Destroyer';
 import Factory from '@civ-clone/base-city-improvement-factory/Factory';
 import Farmland from '@civ-clone/base-tile-improvement-farmland/Farmland';
 import Fortress from '@civ-clone/base-tile-improvement-fortress/Fortress';
-import Friendly from '@civ-clone/base-leader-trait-aggression/Aggression/Friendly';
 import GreatWall from '@civ-clone/base-wonder-great-wall/GreatWall';
 import Helicopter from '@civ-clone/base-unit-helicopter/Helicopter';
 import Ironclad from '@civ-clone/base-unit-ironclad/Ironclad';
@@ -136,7 +141,6 @@ import Spaceship from '@civ-clone/core-spaceship/Spaceship';
 import ManhattanProject from '@civ-clone/base-wonder-manhattanproject/ManhattanProject';
 import ManufacturingPlant from '@civ-clone/base-city-improvement-manufacturingplant/ManufacturingPlant';
 import MichelangelosChapel from '@civ-clone/base-wonder-michelangeloschapel/MichelangelosChapel';
-import Militaristic from '@civ-clone/base-leader-trait-militarism/Militarism/Militaristic';
 import Nuclear from '@civ-clone/base-unit-nuclear/Nuclear';
 import Palace from '@civ-clone/base-city-improvement-palace/Palace';
 import Player from '@civ-clone/core-player/Player';
@@ -160,6 +164,7 @@ import { hasRole } from '@civ-clone/base-unit-role/roleOf';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
 import isHuman from '@civ-clone/civ2-difficulty/isHuman';
 import { isA } from '@civ-clone/core-unit/traits';
+import { roundedPlayerPlace } from '@civ-clone/base-leader-personality/lib/playerPlace';
 import { levelOf } from '@civ-clone/civ2-difficulty/level';
 
 /** civ2-city-happiness' status for a city in civil disorder (`CITYF_DISORDER`), named here as `lib/celebrating` names its. */
@@ -189,6 +194,7 @@ export interface ChooseProductionDependencies {
   spaceshipRegistry?: SpaceshipRegistry;
   specialistRegistry?: SpecialistRegistry;
   tileImprovementRegistry?: TileImprovementRegistry;
+  traitRegistry?: TraitRegistry;
   unitRegistry?: UnitRegistry;
   wonderRegistry?: WonderRegistry;
   /**
@@ -219,26 +225,16 @@ const sum = (yields: Yield[], include: (cityYield: Yield) => boolean): number =>
     );
 
 /** The leader's `attack`: 1 Aggressive, −1 Friendly (rational), 0 otherwise (as civ2-diplomacy reads it). */
-export const attackOf = (player: Player): number => {
-  const traits = player.civilization().leader()?.traits() ?? [];
-
-  return traits.some((trait) => trait instanceof Aggressive)
-    ? 1
-    : traits.some((trait) => trait instanceof Friendly)
-    ? -1
-    : 0;
-};
+export const attackOf = (
+  player: Player,
+  traitRegistry: TraitRegistry = traitRegistryInstance
+): number => roundedPlayerPlace(traitRegistry, player, AggressionScale);
 
 /** The leader's `civilize`: 1 Civilized, −1 Militaristic, 0 otherwise (as civ2-player reads it). */
-export const civilizeOf = (player: Player): number => {
-  const traits = player.civilization().leader()?.traits() ?? [];
-
-  return traits.some((trait) => trait instanceof Civilized)
-    ? 1
-    : traits.some((trait) => trait instanceof Militaristic)
-    ? -1
-    : 0;
-};
+export const civilizeOf = (
+  player: Player,
+  traitRegistry: TraitRegistry = traitRegistryInstance
+): number => 0 - roundedPlayerPlace(traitRegistry, player, MilitarismScale);
 
 /**
  * What `city_choose_production` surveys (`src/auto/city_production.cpp` ~2095 and its parts `_scan_tiles`,
@@ -268,6 +264,7 @@ export const chooseProductionState = (
       spaceshipRegistry = spaceshipRegistryInstance,
       specialistRegistry = specialistRegistryInstance,
       tileImprovementRegistry = tileImprovementRegistryInstance,
+      traitRegistry = traitRegistryInstance,
       unitRegistry = unitRegistryInstance,
       wonderRegistry = wonderRegistryInstance,
       continentPolicy = (): number => DEFAULT_POLICY,
@@ -396,7 +393,7 @@ export const chooseProductionState = (
       .filter((tile: Tile): boolean => tile !== city.tile()),
     worked = city.tilesWorked().entries(),
     policy = continentPolicy(city),
-    attack = attackOf(player),
+    attack = attackOf(player, traitRegistry),
     // A human player's cities taken from the player on this land mass, more than the leader's attack + 1, threaten it
     //  whatever the policy.
     lostCities = cityRegistry.entries().filter(
@@ -501,7 +498,7 @@ export const chooseProductionState = (
     human,
     difficulty: levelOf(gameDifficultyRegistry),
     government: governmentOf(player, playerGovernmentRegistry),
-    civilize: civilizeOf(player),
+    civilize: civilizeOf(player, traitRegistry),
     attack,
     policy,
     threatened: policy === 0 || policy === 1 || lostCities > attack + 1,

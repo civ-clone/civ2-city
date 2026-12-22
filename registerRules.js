@@ -79,6 +79,7 @@ const register = (game) => {
         spaceshipRegistry: game.spaceships,
         specialistRegistry: game.specialists,
         tileImprovementRegistry: game.tileImprovements,
+        traitRegistry: game.traits,
         unitRegistry: game.units,
         wonderRegistry: game.wonders,
     }), ...(0, can_be_worked_1.default)(game.cities, game.units, game.workedTiles), ...(0, captured_1.default)(game.units, game.cityGrowth, game.cityBuilds, game.engine, game.playerWorlds, game.workedTiles, game.specialists, game.availableSpecialists, {
