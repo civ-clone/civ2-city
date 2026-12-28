@@ -74,6 +74,9 @@ effective @COSMIC values; the tables by government are civ2-government's, and th
     a captor without Guerrilla Warfare or +1 against one with it. Each goes fortified to the best free land square of
     the city's 20 (terrain defence × 2, +1 road, +1 railroad, × 2 fortress), Civ2's square order on a tie. Emits
     `city:partisans` (city, loser, units, captor).
+  - **Disorder** (`Rules/City/captured-disorder`, `lib/capturedDisorder`): a city a person takes starts in civil
+    disorder where either side is a Republic or a Democracy, above Chieftain. Its first turn adds nothing to what it's
+    building; then civ2-city-happiness' check ends the disorder, or counts that turn as its first.
 - **Incite** (`Rules/City/incited`): a city captured by `InciteRevolt` raises an incident and a forced war (civ2-
   diplomacy's `incited`); by `SubvertCity` (the doubled price under a treaty) the victim holds a vendetta instead. The
   rule that captures the city calls `inciterBecomesFounder` first at the doubled price, so the capture is a liberation.
@@ -113,6 +116,12 @@ effective @COSMIC values; the tables by government are civ2-government's, and th
   `_try_improvement` (lowest wanted most, nothing over 500), as a `BuildPriority` of 501 − the score, only for a city
   on Auto. With nothing it would choose it stays on Auto (Civ2's code never clears it, for all it means to), building
   another of a unit it has just finished; the `clearWhenNothingChosen` option takes it off Auto instead.
+- **The space race** (`lib/spaceRace`): whether it's on, and which computer players are behind in it. From Prince up,
+  one that's behind has its research doubled until it knows Space Flight, Plastics and Superconductor
+  (`Rules/Research/multiplier`, a civ2-science `ResearchMultiplier`; `city_add_science`).
+- **A Wonder almost finished** (`Rules/Player/turn-end`): a computer player's city one more turn's shields from
+  finishing a Wonder nobody has emits `wonder:almost-built` (the Wonder's class, the city) each turn it stays so
+  (`city_process_production_almost_wonder`). It's asked at the end of its player's turn, when it has bought.
 - **Defence:** a city whose defender loses an attack loses a citizen (unless it has City Walls or its owner the Great
   Wall, the attack came from the sea, or it is a person's city on Chieftain); that is civ2-unit's rule, so it isn't
   here. `Rules/Unit/defeated` only tells the client of a defeat.
@@ -125,8 +134,8 @@ effective @COSMIC values; the tables by government are civ2-government's, and th
   no road links.
 - **Capture:** the civil war is civ2-player's. Power ranks are taken as the capture starts (`powerRanksPriority`, before the
   civil war), not at the start of the turn, and reputation and vendettas
-  aren't modelled, so Partisans are never veterans unless a ruleset passes `reputation`/`vendetta`. Not yet: a
-  person's captured city starting in disorder under a Republic or Democracy, the captor's new build (Settlers for a
+  aren't modelled, so Partisans are never veterans unless a ruleset passes `reputation`/`vendetta`. Not yet: the
+  captor's new build (Settlers for a
   computer player, the best defender when the item can't be built), the size-1 city a computer player may keep whole,
   and the "defender lost" mark on the city a disbanded unit stood in.
 - **Growth limits and the Granary:** the Aqueduct (8) and Sewer System (12) caps and the Granary's or Pyramids' half

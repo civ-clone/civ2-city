@@ -7,6 +7,7 @@ import cityBuild from './Rules/City/build';
 import cityBuildingHeld from './Rules/City/building-held';
 import cityCanBeWorked from './Rules/City/can-be-worked';
 import cityCaptured from './Rules/City/captured';
+import cityCapturedDisorder from './Rules/City/captured-disorder';
 import cityCorruption from './Rules/City/corruption';
 import cityCost from './Rules/City/cost';
 import cityCreated from './Rules/City/created';
@@ -37,7 +38,9 @@ import cityYield from './Rules/City/yield';
 import treasuryIncome from './Rules/Treasury/income';
 import governmentTerms from './Rules/Government/terms';
 import playerAction from './Rules/Player/action';
+import playerTurnEnd from './Rules/Player/turn-end';
 import playerTurnStart from './Rules/Player/turn-start';
+import researchMultiplier from './Rules/Research/multiplier';
 import registerAvailableSpecialists from './registerAvailableSpecialists';
 import unitDefeated from './Rules/Unit/defeated';
 import unitMoved from './Rules/Unit/moved';
@@ -117,6 +120,12 @@ export const register = (game: Game): void => {
         turn: game.turn,
       }
     ),
+    ...cityCapturedDisorder({
+      clientRegistry: game.clients,
+      gameDifficultyRegistry: game.difficulty,
+      pendingEffectRegistry: game.pendingEffects,
+      playerGovernmentRegistry: game.playerGovernments,
+    }),
     ...cityCorruption({
       capitalLink,
       cityBuildRegistry: game.cityBuilds,
@@ -191,7 +200,8 @@ export const register = (game: Game): void => {
       game.units,
       game.rules,
       game.playerTreasuries,
-      game.playerGovernments
+      game.playerGovernments,
+      game.pendingEffects
     ),
     ...treasuryIncome(
       game.cities,
@@ -242,6 +252,21 @@ export const register = (game: Game): void => {
       game.clients
     ),
     ...playerAction(game.cityBuilds, game.cities, game.specialists),
+    ...playerTurnEnd({
+      cityBuildRegistry: game.cityBuilds,
+      cityRegistry: game.cities,
+      clientRegistry: game.clients,
+      engine: game.engine,
+      wonderRegistry: game.wonders,
+    }),
+    ...researchMultiplier({
+      clientRegistry: game.clients,
+      gameDifficultyRegistry: game.difficulty,
+      playerRegistry: game.players,
+      playerResearchRegistry: game.playerResearch,
+      spaceshipRegistry: game.spaceships,
+      wonderRegistry: game.wonders,
+    }),
     ...playerTurnStart(game.cities, game.units, game.workedTiles, game.rules),
     ...unitDefeated(game.engine),
     ...unitTradeRouteEstablished({

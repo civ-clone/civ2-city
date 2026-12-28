@@ -4,6 +4,7 @@ import { RuleRegistry } from '@civ-clone/core-rule/RuleRegistry';
 import { UnitRegistry } from '@civ-clone/core-unit/UnitRegistry';
 import { PlayerGovernmentRegistry } from '@civ-clone/core-government/PlayerGovernmentRegistry';
 import { PlayerTreasuryRegistry } from '@civ-clone/core-treasury/PlayerTreasuryRegistry';
+import { PendingEffectRegistry } from '@civ-clone/core-pending-effect';
 import ProcessYield from '@civ-clone/core-city/Rules/ProcessYield';
 export declare const getRules: (
   cityBuildRegistry?: CityBuildRegistry,
@@ -11,6 +12,7 @@ export declare const getRules: (
   unitRegistry?: UnitRegistry,
   ruleRegistry?: RuleRegistry,
   playerTreasuryRegistry?: PlayerTreasuryRegistry,
-  playerGovernmentRegistry?: PlayerGovernmentRegistry
+  playerGovernmentRegistry?: PlayerGovernmentRegistry,
+  pendingEffectRegistry?: PendingEffectRegistry
 ) => ProcessYield[];
 export default getRules;
