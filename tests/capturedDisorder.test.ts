@@ -73,7 +73,7 @@ describe('a captured city', (): void => {
     pendingEffectRegistry: PendingEffectRegistry,
     city: City,
     turns: number
-  ): { added: number[]; checks: number; gold: number } => {
+  ): { added: number[]; checks: number } => {
     const ruleRegistry = new RuleRegistry(),
       added: number[] = [];
     let checks = 0;
