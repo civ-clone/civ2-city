@@ -568,6 +568,46 @@ describe('civ2-city:unit/trade-route-established/deliver', (): void => {
     ]);
   });
 
+  it('weighs a route a full city already has to the new partner as any other, not at its raw trade (city.cpp:1258-1290)', (): void => {
+    // With the way back's goods other than those delivered, which it can't carry.
+    const kept = (from: 'home' | 'city', carried: string): string[] => {
+      const set = setUp({
+          carried,
+          supplies: ['Silk', '-Hides', '-Wool'],
+          sameOwner: true,
+          homeTrade: 20,
+          cityTrade: 20,
+        }),
+        [holder, partner] =
+          from === 'home' ? [set.home, set.city] : [set.city, set.home],
+        other = (name: string, trade: number): City =>
+          cityOf(name, holder.player(), trade);
+
+      set.tradeRouteRegistry.register(
+        new TradeRoute(holder, other('c', 30), 'Wool'),
+        new TradeRoute(holder, partner, 'Wine'),
+        new TradeRoute(holder, other('d', 40), 'Coal')
+      );
+      set.deliver();
+
+      return set
+        .goods()
+        .filter((route: string) => route.startsWith(`${from}-`));
+    };
+
+    // Worth 15, 10 and 20, as each is domestic: the second is the weakest.
+    expect(kept('home', 'Silk')).eql([
+      'home-c Wool',
+      'home-city Silk',
+      'home-d Coal',
+    ]);
+    expect(kept('city', 'Gold')).eql([
+      'city-c Wool',
+      'city-home Silk',
+      'city-d Coal',
+    ]);
+  });
+
   it('pays more for goods the city demands (unit.cpp:487-518)', (): void => {
     const wanted = setUp({ carried: 'Gold', demands: { city: ['Gold'] } }),
       unwanted = setUp({ carried: 'Gold', demands: { home: ['Gold'] } });

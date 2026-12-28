@@ -34,10 +34,7 @@ import {
   Turn,
   instance as turnInstance,
 } from '@civ-clone/core-turn-based-game/Turn';
-import {
-  addTradeRoute,
-  replaceWeakest,
-} from '@civ-clone/base-city-trade-route/lib/addTradeRoute';
+import { addTradeRoute } from '@civ-clone/base-city-trade-route/lib/addTradeRoute';
 import {
   deliveryBonus,
   goods,
@@ -181,6 +178,18 @@ export const getRules = ({
     },
     airports = (city: City, other: City): boolean =>
       capitalLink.has(city, Airport) && capitalLink.has(other, Airport),
+    // What a route `holder` has to `partner` counts for when a full city chooses one to replace (`:1258-1275`).
+    heldWorth = (holder: City, partner: City): number =>
+      routeWorth({
+        partnerBase: baseTradeOf(partner, { pendingEffectRegistry }),
+        link: capitalLink.connection(
+          holder.player(),
+          holder.tile(),
+          partner.tile()
+        ),
+        airports: airports(holder, partner),
+        domestic: holder.player() === partner.player(),
+      }),
     // `city_add_trade_route` (`city.cpp:1228-1290`): an empty slot is filled; in a full city the weakest route is
     //  replaced when it's worth no more than the new partner's base trade (unadjusted), the first on a tie. Only a
     //  route to the same partner with the same goods is dropped, and, in a full city, one of food where it has one
@@ -199,22 +208,19 @@ export const getRules = ({
             return null;
           }
 
-          return replaceWeakest(
-            (from: City, to: City): number =>
-              to === newPartner
-                ? baseTradeOf(to, { pendingEffectRegistry })
-                : routeWorth({
-                    partnerBase: baseTradeOf(to, { pendingEffectRegistry }),
-                    link: capitalLink.connection(
-                      from.player(),
-                      from.tile(),
-                      to.tile()
-                    ),
-                    airports: airports(from, to),
-                    domestic: from.player() === to.player(),
-                  }),
-            true
-          )(city, routes, newPartner);
+          // Every route held is weighed alike, one to the new partner too (it may hold one, with other goods).
+          const [weakest, least] = routes
+            .map((route: TradeRoute): [TradeRoute, number] => [
+              route,
+              heldWorth(city, route.to()),
+            ])
+            .reduce((weakest, route) =>
+              route[1] < weakest[1] ? route : weakest
+            );
+
+          return least <= baseTradeOf(newPartner, { pendingEffectRegistry })
+            ? weakest
+            : null;
         },
         tradeRouteRegistry,
       });

@@ -114,12 +114,14 @@ export const giveCaravanGoods = async (
       )
     );
 
-  // Sold, lost or delivered while they thought about it: it went with what it had.
+  // Sold, lost or delivered while they thought about it: it went with what it had. So does one whose answer has since
+  //  gone to another, as the answer to a question about the city's next can have.
   if (
     chosen === first ||
     !choices.includes(chosen) ||
     unit.destroyed() ||
-    unit.player() !== player
+    unit.player() !== player ||
+    tradeGoods.inUse(city, chosen, unit)
   ) {
     return;
   }
@@ -127,7 +129,10 @@ export const giveCaravanGoods = async (
   setUnitGoods(unit, chosen, pendingEffectRegistry);
 
   if (!city.destroyed()) {
-    tradeGoods.giveBack(city, first);
+    if (!tradeGoods.inUse(city, first, unit)) {
+      tradeGoods.giveBack(city, first);
+    }
+
     tradeGoods.take(city, chosen);
   }
 

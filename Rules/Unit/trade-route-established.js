@@ -87,6 +87,13 @@ const getRules = ({ capitalLink, pendingEffectRegistry = core_pending_effect_1.i
             return Infinity;
         }
     }, airports = (city, other) => capitalLink.has(city, Airport_1.default) && capitalLink.has(other, Airport_1.default), 
+    // What a route `holder` has to `partner` counts for when a full city chooses one to replace (`:1258-1275`).
+    heldWorth = (holder, partner) => (0, tradeRoutes_1.routeWorth)({
+        partnerBase: (0, baseTrade_1.baseTradeOf)(partner, { pendingEffectRegistry }),
+        link: capitalLink.connection(holder.player(), holder.tile(), partner.tile()),
+        airports: airports(holder, partner),
+        domestic: holder.player() === partner.player(),
+    }), 
     // `city_add_trade_route` (`city.cpp:1228-1290`): an empty slot is filled; in a full city the weakest route is
     //  replaced when it's worth no more than the new partner's base trade (unadjusted), the first on a tie. Only a
     //  route to the same partner with the same goods is dropped, and, in a full city, one of food where it has one
@@ -101,14 +108,16 @@ const getRules = ({ capitalLink, pendingEffectRegistry = core_pending_effect_1.i
                     routes.some((route) => route.goods() === cityGoods_1.FOOD)) {
                     return null;
                 }
-                return (0, addTradeRoute_1.replaceWeakest)((from, to) => to === newPartner
-                    ? (0, baseTrade_1.baseTradeOf)(to, { pendingEffectRegistry })
-                    : (0, tradeRoutes_1.routeWorth)({
-                        partnerBase: (0, baseTrade_1.baseTradeOf)(to, { pendingEffectRegistry }),
-                        link: capitalLink.connection(from.player(), from.tile(), to.tile()),
-                        airports: airports(from, to),
-                        domestic: from.player() === to.player(),
-                    }), true)(city, routes, newPartner);
+                // Every route held is weighed alike, one to the new partner too (it may hold one, with other goods).
+                const [weakest, least] = routes
+                    .map((route) => [
+                    route,
+                    heldWorth(city, route.to()),
+                ])
+                    .reduce((weakest, route) => route[1] < weakest[1] ? route : weakest);
+                return least <= (0, baseTrade_1.baseTradeOf)(newPartner, { pendingEffectRegistry })
+                    ? weakest
+                    : null;
             },
             tradeRouteRegistry,
         });

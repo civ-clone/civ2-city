@@ -118,6 +118,11 @@ export declare class TradeGoods {
   take(city: City, supply: string): void;
   /** Takes that mark back. */
   giveBack(city: City, supply: string): void;
+  /**
+   * Whether one of `city`'s routes, or a unit of its own other than `except`, carries `supply`. Never for Hides, the
+   *  first of the goods, which the original can't mark as taken.
+   */
+  inUse(city: City, supply: string, except: Unit): boolean;
   /** Forgets `city`'s goods, when the city is gone. */
   forget(city: City): void;
   private mark;

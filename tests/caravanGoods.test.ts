@@ -8,7 +8,10 @@ import BuildingComplete from '@civ-clone/core-city-build/Rules/BulidingComplete'
 import Client from '@civ-clone/core-client/Client';
 import { expect } from 'chai';
 import goodsGame from './lib/goodsGame';
-import { unitGoods } from '@civ-clone/base-city-trade-route/lib/unitGoods';
+import {
+  setUnitGoods,
+  unitGoods,
+} from '@civ-clone/base-city-trade-route/lib/unitGoods';
 
 const names = (listed: ListedGoods[]): string[] =>
     listed.map(({ goods }) => goods),
@@ -95,6 +98,63 @@ describe('caravanGoods', (): void => {
 
     expect(carried()).equal(FOOD);
     expect(taken()).eql([]);
+  });
+
+  it('never gives two what one city supplies once, whichever question is answered first', async (): Promise<void> => {
+    const replies: ((value: string) => void)[] = [],
+      { game, tradeGoods, city, freight, addFreight, give, supplies, taken } =
+        await setUp({
+          answer: () => new Promise((resolve) => replies.push(resolve)),
+        }),
+      second = addFreight(city),
+      carries = () =>
+        [freight, second].map((unit) => unitGoods(unit, game.pendingEffects)),
+      asked = [
+        give(),
+        giveCaravanGoods(city, second, {
+          tradeGoods,
+          clientRegistry: game.clients,
+          engine: game.engine,
+          pendingEffectRegistry: game.pendingEffects,
+        }),
+      ];
+
+    expect(carries()).eql(supplies.slice(0, 2));
+
+    // Offered to the first before the second was given it.
+    replies[0](supplies[1]);
+    await asked[0];
+
+    expect(carries()).eql(supplies.slice(0, 2));
+    expect(taken()).eql(supplies.slice(0, 2));
+
+    replies[1](supplies[2]);
+    await asked[1];
+
+    expect(carries()).eql([supplies[0], supplies[2]]);
+    expect(taken()).eql([supplies[0], supplies[2]]);
+  });
+
+  it('gives back only what nothing else carries', async (): Promise<void> => {
+    const {
+        game,
+        tradeGoods,
+        city,
+        addFreight,
+        give,
+        carried,
+        supplies,
+        taken,
+      } = await setUp({ answer: () => FOOD }),
+      other = addFreight(city),
+      given = give();
+
+    setUnitGoods(other, supplies[0], game.pendingEffects);
+    await given;
+
+    expect(carried()).equal(FOOD);
+    expect(tradeGoods.inUse(city, supplies[0], other)).equal(false);
+    expect(taken()).eql([supplies[0]]);
   });
 
   it('offers nothing that’s taken, and asks nothing when only food is left', async (): Promise<void> => {

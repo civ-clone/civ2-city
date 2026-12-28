@@ -363,6 +363,25 @@ export class TradeGoods {
     this.mark(city, supply, false);
   }
 
+  /**
+   * Whether one of `city`'s routes, or a unit of its own other than `except`, carries `supply`. Never for Hides, the
+   *  first of the goods, which the original can't mark as taken.
+   */
+  inUse(city: City, supply: string, except: Unit): boolean {
+    return (
+      goods.indexOf(supply) > 0 &&
+      (this._tradeRouteRegistry
+        .getByCity(city)
+        .some((route: TradeRoute): boolean => route.goods() === supply) ||
+        this._unitRegistry
+          .getByCity(city)
+          .some(
+            (unit: Unit): boolean =>
+              unit !== except && this.cargo(unit) === supply
+          ))
+    );
+  }
+
   /** Forgets `city`'s goods, when the city is gone. */
   forget(city: City): void {
     const record = this.record(city);
