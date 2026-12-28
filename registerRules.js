@@ -10,6 +10,7 @@ const build_1 = require("./Rules/City/build");
 const building_held_1 = require("./Rules/City/building-held");
 const can_be_worked_1 = require("./Rules/City/can-be-worked");
 const captured_1 = require("./Rules/City/captured");
+const captured_disorder_1 = require("./Rules/City/captured-disorder");
 const corruption_1 = require("./Rules/City/corruption");
 const cost_1 = require("./Rules/City/cost");
 const created_1 = require("./Rules/City/created");
@@ -38,7 +39,9 @@ const yield_1 = require("./Rules/City/yield");
 const income_1 = require("./Rules/Treasury/income");
 const terms_1 = require("./Rules/Government/terms");
 const action_1 = require("./Rules/Player/action");
+const turn_end_1 = require("./Rules/Player/turn-end");
 const turn_start_1 = require("./Rules/Player/turn-start");
+const multiplier_1 = require("./Rules/Research/multiplier");
 const registerAvailableSpecialists_1 = require("./registerAvailableSpecialists");
 const defeated_1 = require("./Rules/Unit/defeated");
 const moved_1 = require("./Rules/Unit/moved");
@@ -95,6 +98,11 @@ const register = (game) => {
         randomNumberGenerator: game.rng,
         pendingEffectRegistry: game.pendingEffects,
         turn: game.turn,
+    }), ...(0, captured_disorder_1.default)({
+        clientRegistry: game.clients,
+        gameDifficultyRegistry: game.difficulty,
+        pendingEffectRegistry: game.pendingEffects,
+        playerGovernmentRegistry: game.playerGovernments,
     }), ...(0, corruption_1.default)({
         capitalLink,
         cityBuildRegistry: game.cityBuilds,
@@ -121,12 +129,25 @@ const register = (game) => {
         ruleRegistry: game.rules,
         turn: game.turn,
         wonderRegistry: game.wonders,
-    }), ...(0, process_yield_1.default)(game.cityBuilds, game.cityGrowth, game.units, game.rules, game.playerTreasuries, game.playerGovernments), ...(0, income_1.default)(game.cities, game.cityBuilds, game.rules, game.playerGovernments), ...(0, build_1.default)(game.clients, game.difficulty, game.rules), ...(0, specialist_available_1.default)(game.cityGrowth), ...(0, renamed_1.default)(game.cityNames), ...(0, shrink_1.default)(game.workedTiles, game.specialists, game.engine), ...(0, tile_yield_1.default)(game.tileImprovements, game.playerGovernments, game.playerResearch, game.pendingEffects), ...(0, tiles_1.default)(), ...(0, trade_routes_1.default)({
+    }), ...(0, process_yield_1.default)(game.cityBuilds, game.cityGrowth, game.units, game.rules, game.playerTreasuries, game.playerGovernments, game.pendingEffects), ...(0, income_1.default)(game.cities, game.cityBuilds, game.rules, game.playerGovernments), ...(0, build_1.default)(game.clients, game.difficulty, game.rules), ...(0, specialist_available_1.default)(game.cityGrowth), ...(0, renamed_1.default)(game.cityNames), ...(0, shrink_1.default)(game.workedTiles, game.specialists, game.engine), ...(0, tile_yield_1.default)(game.tileImprovements, game.playerGovernments, game.playerResearch, game.pendingEffects), ...(0, tiles_1.default)(), ...(0, trade_routes_1.default)({
         capitalLink,
         pendingEffectRegistry: game.pendingEffects,
         ruleRegistry: game.rules,
         tradeRouteRegistry: game.tradeRoutes,
-    }), ...(0, tile_reassigned_1.default)(game.playerWorlds, game.cityGrowth, game.workedTiles, game.specialists, game.availableSpecialists), ...(0, tile_released_1.default)(game.engine), ...(0, tile_worked_1.default)(game.engine), ...(0, yield_1.default)(game.cityImprovements, game.playerGovernments, game.specialists, game.difficulty, game.clients), ...(0, action_1.default)(game.cityBuilds, game.cities, game.specialists), ...(0, turn_start_1.default)(game.cities, game.units, game.workedTiles, game.rules), ...(0, defeated_1.default)(game.engine), ...(0, trade_route_established_1.default)({
+    }), ...(0, tile_reassigned_1.default)(game.playerWorlds, game.cityGrowth, game.workedTiles, game.specialists, game.availableSpecialists), ...(0, tile_released_1.default)(game.engine), ...(0, tile_worked_1.default)(game.engine), ...(0, yield_1.default)(game.cityImprovements, game.playerGovernments, game.specialists, game.difficulty, game.clients), ...(0, action_1.default)(game.cityBuilds, game.cities, game.specialists), ...(0, turn_end_1.default)({
+        cityBuildRegistry: game.cityBuilds,
+        cityRegistry: game.cities,
+        clientRegistry: game.clients,
+        engine: game.engine,
+        wonderRegistry: game.wonders,
+    }), ...(0, multiplier_1.default)({
+        clientRegistry: game.clients,
+        gameDifficultyRegistry: game.difficulty,
+        playerRegistry: game.players,
+        playerResearchRegistry: game.playerResearch,
+        spaceshipRegistry: game.spaceships,
+        wonderRegistry: game.wonders,
+    }), ...(0, turn_start_1.default)(game.cities, game.units, game.workedTiles, game.rules), ...(0, defeated_1.default)(game.engine), ...(0, trade_route_established_1.default)({
         capitalLink,
         cityRegistry: game.cities,
         engine: game.engine,
