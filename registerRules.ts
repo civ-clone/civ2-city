@@ -25,8 +25,10 @@ import cityTileWorked from './Rules/City/tile-worked';
 import citySpecialistAvailable from './Rules/City/specialist-available';
 import cityTileYield from './Rules/City/tile-yield';
 import cityTiles from './Rules/City/tiles';
+import cityTradeGoods from './Rules/City/trade-goods';
 import cityTradeRoutes from './Rules/City/trade-routes';
 import CapitalLink from './lib/capitalLink';
+import TradeGoods from './lib/cityGoods';
 import alliedBy from './lib/allied';
 import cityIncited from './Rules/City/incited';
 import dependenciesOf from '@civ-clone/civ2-diplomacy/lib/dependenciesOf';
@@ -55,6 +57,8 @@ export const register = (game: Game): void => {
     unitRegistry: game.units,
     allied: alliedBy(game.interactions),
   });
+  // What each city supplies and demands, for the rules that keep it, a delivery and a famine.
+  const tradeGoods = TradeGoods.of(game);
 
   game.rules.register(
     ...cityBuildingCancelled(game.engine),
@@ -163,7 +167,7 @@ export const register = (game: Game): void => {
       game.rules,
       game.pendingEffects
     ),
-    ...cityFoodExhausted(game.engine),
+    ...cityFoodExhausted(game.engine, game.tradeRoutes, tradeGoods),
     ...cityFoodStorage(game.rules),
     ...cityGrow(
       game.cityGrowth,
@@ -206,6 +210,15 @@ export const register = (game: Game): void => {
       game.pendingEffects
     ),
     ...cityTiles(),
+    ...cityTradeGoods({
+      clientRegistry: game.clients,
+      engine: game.engine,
+      pendingEffectRegistry: game.pendingEffects,
+      randomNumberGenerator: game.rng,
+      ruleRegistry: game.rules,
+      tradeGoods,
+      tradeRouteRegistry: game.tradeRoutes,
+    }),
     ...cityTradeRoutes({
       capitalLink,
       pendingEffectRegistry: game.pendingEffects,
@@ -233,6 +246,7 @@ export const register = (game: Game): void => {
     ...unitDefeated(game.engine),
     ...unitTradeRouteEstablished({
       capitalLink,
+      cityGrowthRegistry: game.cityGrowth,
       cityRegistry: game.cities,
       engine: game.engine,
       interactionRegistry: game.interactions,
@@ -241,6 +255,7 @@ export const register = (game: Game): void => {
       playerTreasuryRegistry: game.playerTreasuries,
       randomNumberGenerator: game.rng,
       ruleRegistry: game.rules,
+      tradeGoods,
       tradeRouteRegistry: game.tradeRoutes,
       turn: game.turn,
     }),

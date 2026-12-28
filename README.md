@@ -87,7 +87,19 @@ effective @COSMIC values; the tables by government are civ2-government's, and th
   - **Delivery** (base-unit-action-establish-trade-route's `TradeRouteEstablished`): the bonus of
     `unit_caravan_trade_revenue` in gold and as much in research, 10 warmer attitudes both ways (civ2-diplomacy), and
     a route each way. A unit with no home runs from its player's nearest city (`tradeRouteHome`). Emits
-    `unit:trade-route-established` (player, home, city, goods, bonus).
+    `unit:trade-route-established` (player, home, city, goods, bonus, and `{ demanded, food, returned }`).
+  - **Goods** (`lib/cityGoods`'s `TradeGoods`, scores in `lib/tradeGoods`, `Rules/City/trade-goods`): each city supplies
+    three of `lib/tradeRoutes`'s 16 goods and demands three, by its terrain, place, size, land mass, improvements and
+    what its people know. Kept, and saved, on the city; worked out again every 16 turns, or once its routes change. A
+    supply on a route or a unit is `taken`, and so is a demand that a route back meets. Goods the destination demands
+    earn far more, and the route back carries what the home city wants most. A city holds a route for each partner and
+    goods.
+  - **What a Caravan carries** (`lib/caravanGoods`): a person is asked as it's built (`chooseFromList`'s
+    `city.trade-goods`: the supplies not taken, then `FOOD`), and it carries the first until they answer; a computer
+    player's is picked at random. An answer that changes it emits `unit:trade-goods-chosen` (unit, city, goods). Kept on the unit (base-city-trade-route's `lib/unitGoods`).
+  - **Food** earns nothing: it fills half the destination's food box, and its route takes 1 food a turn from the city
+    that holds it and gives it to the other. When that city's food box runs out, the route ends in place of losing a
+    unit or a citizen (`city:food-route-ended`, city and partner).
   - **Slots:** three a city (`TradeRouteLimit`); a full city replaces its weakest route (the partner's trade with the
     link and Airports, halved if its own) when worth no more than the new partner's trade, the first on a tie.
   - A destroyed city's routes go both ways; a captured city keeps them.
@@ -133,9 +145,16 @@ effective @COSMIC values; the tables by government are civ2-government's, and th
   in a race (`defense_urgent`); and what the original asks of `spaceship_choose_part_group` is left to the build
   rules. The other parts aren't scored, as the original's city builds only the structural. "Next to the ocean" is any
   ocean, not ocean body 1.
-- **Trade routes:** goods are names only (`lib/tradeRoutes`'s 16 keys, picked by the unit's id): no supply or demand,
-  so the demand bonus is never paid, and a city keeps one route per partner each way (the original keeps a second one
-  carrying other goods). No food caravans. A homeless unit's nearest city is by the world's distance, and a unit whose player has no city earns
+- **Goods:** the original looks a city's goods over on every recalculation, a window opened included; here only as the
+  city is founded or processed, and when a delivery adds a route, so looking never changes them. The 16-turn count
+  goes by the city's place in the registry, not a slot. Land masses are numbered in the order the map is read, up to
+  63, where the original's numbers also depend on how it joins them up. The scores that use where a city is count two
+  columns to a tile, as the original does, on the staggered and hexagonal grids, and one on a square grid. The road
+  count, which the original leaves unset, starts at 0. Hides, the first of the goods, can never be taken, as in the
+  original. The window that lists the cities wanting some goods isn't here.
+- **Goods from an older save:** a city with none kept has its goods worked out when read, a unit with none carries one
+  picked by its id, as before, and a route with none pays as ever and takes no supply or demand.
+- **Trade routes:** a homeless unit's nearest city is by the world's distance, and a unit whose player has no city earns
   nothing (the original falls back on city 0); a route never joins a city to itself. The −10 attitude both ways is
   only for players who have met (the original adjusts it regardless); entering the city makes contact first. Each
   city's base trade (`base_trade`) is kept, and saved, only when its yields are processed at the start of its

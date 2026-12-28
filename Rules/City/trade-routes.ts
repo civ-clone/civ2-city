@@ -35,7 +35,9 @@ import { Low } from '@civ-clone/core-rule/Priorities';
 import Priority from '@civ-clone/core-rule/Priority';
 import ProcessYield from '@civ-clone/core-city/Rules/ProcessYield';
 import Superhighways from '@civ-clone/base-city-improvement-superhighways/Superhighways';
-import { Trade } from '../../Yields';
+import { Food, Trade } from '../../Yields';
+import { FOOD } from '../../lib/cityGoods';
+import TradeRoute from '@civ-clone/core-city/TradeRoute';
 import TradeRouteLimit from '@civ-clone/base-city-trade-route/Rules/TradeRouteLimit';
 import Yield from '@civ-clone/core-yield/Yield';
 import YieldRule from '@civ-clone/core-city/Rules/Yield';
@@ -75,6 +77,14 @@ export const getRules = ({
   | Destroyed
   | Transferred
 )[] => {
+  const carryingFood = (routes: TradeRoute[]): number =>
+      routes.filter((route: TradeRoute): boolean => route.goods() === FOOD)
+        .length,
+    // What comes in less what goes out.
+    foodRoutes = (city: City): number =>
+      carryingFood(tradeRouteRegistry.getByPartner(city)) -
+      carryingFood(tradeRouteRegistry.getByCity(city));
+
   const income: YieldRule =
     // `city_calc_trade_happiness` (`city.cpp:3667-3690`): each route adds trade worked out from this city's trade after
     //  corruption without its routes, worked out now, and its partner's as the partner kept it at its last processing
@@ -97,17 +107,23 @@ export const getRules = ({
           city,
           yields,
           Trade,
-          (partner: City): number =>
-            routeIncome({
-              base,
-              partnerBase: baseTradeOf(partner, { pendingEffectRegistry }),
-              link: capitalLink.connection(player, city.tile(), partner.tile()),
-              airports:
-                capitalLink.has(city, Airport) &&
-                capitalLink.has(partner, Airport),
-              superhighways: capitalLink.has(city, Superhighways),
-              domestic: partner.player() === player,
-            }),
+          (partner: City, total: number, route: TradeRoute): number =>
+            route.goods() === FOOD
+              ? 0
+              : routeIncome({
+                  base,
+                  partnerBase: baseTradeOf(partner, { pendingEffectRegistry }),
+                  link: capitalLink.connection(
+                    player,
+                    city.tile(),
+                    partner.tile()
+                  ),
+                  airports:
+                    capitalLink.has(city, Airport) &&
+                    capitalLink.has(partner, Airport),
+                  superhighways: capitalLink.has(city, Superhighways),
+                  domestic: partner.player() === player,
+                }),
           tradeRouteRegistry
         );
       }),
@@ -131,6 +147,14 @@ export const getRules = ({
 
   return [
     income,
+
+    // `city_count_food_routes` (`city.cpp:3626-3655`): a route that carries food takes 1 food a turn from the city that
+    //  holds it and gives 1 to its partner.
+    new YieldRule(
+      'civ2-city:city/yield/food-routes',
+      new Criterion((city: City): boolean => foodRoutes(city) !== 0),
+      new Effect((city: City): Yield => new Food(foodRoutes(city), 'FoodRoute'))
+    ),
 
     // `city_process_turn`'s `city_recalc` (`city.cpp:4470`) keeps the city's `base_trade`: here, as its trade is
     //  processed at the start of its player's turn, and nowhere else.

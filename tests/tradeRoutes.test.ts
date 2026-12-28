@@ -8,6 +8,7 @@ import {
 } from '../lib/tradeRoutes';
 import { Corruption, Trade } from '../Yields';
 import City from '@civ-clone/core-city/City';
+import TradeGoods from '../lib/cityGoods';
 import Destroyed from '@civ-clone/core-city/Rules/Destroyed';
 import Freight from '@civ-clone/base-unit-freight/Freight';
 import Gold from '@civ-clone/base-city-yield-gold/Gold';
@@ -338,6 +339,10 @@ describe('civ2-city:unit/trade-route-established/deliver', (): void => {
     sameOwner = false,
     homeless = false,
     stored = null as number | null,
+    carried = 'Hides',
+    demands = {} as Record<string, string[]>,
+    supplies = ['Hides', '-Wool', '-Beads'],
+    rolls = [] as number[],
   } = {}) => {
     const me = { name: 'me' },
       them = { name: 'them' },
@@ -376,6 +381,23 @@ describe('civ2-city:unit/trade-route-established/deliver', (): void => {
       tradeRouteRegistry.register(new TradeRoute(home, partner))
     );
 
+    const looked: string[] = [],
+      drawn: number[] = [],
+      food: number[] = [],
+      // Goods by city, one that's taken with a `-` before it.
+      tradeGoods = {
+        carried: () => carried,
+        demanded: (of: City, wanted: string) =>
+          (demands[of.id()] ?? []).filter((goods) => goods === wanted).length,
+        supplies: () =>
+          supplies.map((goods) => ({
+            goods: goods.replace('-', ''),
+            taken: goods.startsWith('-'),
+          })),
+        outdate: (of: City) => looked.push(`outdate ${of.id()}`),
+        refreshIfDue: (of: City) => looked.push(`refresh ${of.id()}`),
+      } as unknown as TradeGoods;
+
     const unit = instanceOf(unitType, {
         id: () => 'Caravan-0',
         player: () => me,
@@ -406,7 +428,20 @@ describe('civ2-city:unit/trade-route-established/deliver', (): void => {
               { yield: () => Gold, add: (value: number) => gold.push(value) },
             ],
           } as any,
-          randomNumberGenerator: () => 0,
+          cityGrowthRegistry: {
+            getByCity: () => ({
+              cost: () => ({ value: () => 65 }),
+              add: (value: Yield) => food.push(value.value()),
+            }),
+          } as any,
+          randomNumberGenerator: () => {
+            const roll = rolls[drawn.length] ?? 0;
+
+            drawn.push(roll);
+
+            return roll;
+          },
+          tradeGoods,
           pendingEffectRegistry,
           ruleRegistry: new RuleRegistry(),
           tradeRouteRegistry,
@@ -417,6 +452,17 @@ describe('civ2-city:unit/trade-route-established/deliver', (): void => {
 
     return {
       deliver: () => rule.process(unit, city),
+      looked,
+      drawn,
+      food,
+      goods: () =>
+        tradeRouteRegistry
+          .entries()
+          .map(
+            (route: TradeRoute) =>
+              `${route.from().id()}-${route.to().id()} ${route.goods()}`
+          ),
+      tradeRouteRegistry,
       pendingEffectRegistry,
       home,
       city,
@@ -443,7 +489,15 @@ describe('civ2-city:unit/trade-route-established/deliver', (): void => {
       ['city', 'home'],
     ]);
     expect(events).eql([
-      ['unit:trade-route-established', { name: 'me' }, home, city, 'Hides', 24],
+      [
+        'unit:trade-route-established',
+        { name: 'me' },
+        home,
+        city,
+        'Hides',
+        24,
+        { demanded: 0, food: 0, returned: 'Beads' },
+      ],
     ]);
   });
 
@@ -512,6 +566,144 @@ describe('civ2-city:unit/trade-route-established/deliver', (): void => {
       ['home', 'c'],
       ['city', 'home'],
     ]);
+  });
+
+  it('pays more for goods the city demands (unit.cpp:487-518)', (): void => {
+    const wanted = setUp({ carried: 'Gold', demands: { city: ['Gold'] } }),
+      unwanted = setUp({ carried: 'Gold', demands: { home: ['Gold'] } });
+
+    wanted.deliver();
+    unwanted.deliver();
+
+    // 24 × 2 + 24, as Gold is worth as much again.
+    expect(wanted.gold).eql([72]);
+    expect(wanted.events[0][6]).include({ demanded: 1 });
+    expect(unwanted.gold).eql([24]);
+    expect(unwanted.events[0][6]).include({ demanded: 0 });
+  });
+
+  it('holds a second route to the same city for other goods, and none for the same', (): void => {
+    const { deliver, goods, tradeRouteRegistry, home, city, looked } = setUp({
+        carried: 'Gold',
+      }),
+      again = setUp({ carried: 'Gold' });
+
+    tradeRouteRegistry.register(new TradeRoute(home, city, 'Silk'));
+    deliver();
+
+    expect(goods()).eql([
+      'home-city Silk',
+      'home-city Gold',
+      'city-home Hides',
+    ]);
+    // The city that takes the route, then its partner, after each.
+    expect(looked).eql([
+      'outdate home',
+      'refresh home',
+      'refresh city',
+      'outdate city',
+      'refresh city',
+      'refresh home',
+    ]);
+
+    again.tradeRouteRegistry.register(
+      new TradeRoute(again.home, again.city, 'Gold'),
+      new TradeRoute(again.city, again.home, 'Hides')
+    );
+    again.deliver();
+
+    expect(again.goods()).eql(['home-city Gold', 'city-home Hides']);
+    expect(again.looked).eql([]);
+  });
+
+  it('sends back what the home city wants most, never what was delivered (unit.cpp:612-650)', (): void => {
+    const returned = (options: Parameters<typeof setUp>[0]) => {
+      const set = setUp({ carried: 'Gold', ...options });
+
+      set.deliver();
+
+      // The delivery's own draw, then one for each supply.
+      expect(set.drawn.length).equal(4);
+
+      return (set.events[0][6] as { returned: string }).returned;
+    };
+
+    // The last on a tie, the highest roll, one that isn't taken, one the home city wants.
+    expect(returned({ supplies: ['Wool', 'Salt', 'Coal'] })).equal('Coal');
+    expect(
+      returned({ supplies: ['Wool', 'Salt', 'Coal'], rolls: [0, 0.9] })
+    ).equal('Wool');
+    expect(
+      returned({
+        supplies: ['-Wool', 'Salt', '-Coal'],
+        rolls: [0, 0.9, 0, 0.9],
+      })
+    ).equal('Salt');
+    expect(
+      returned({
+        supplies: ['Wool', 'Salt', 'Coal'],
+        rolls: [0, 0.9, 0, 0.9],
+        demands: { home: ['Salt'] },
+      })
+    ).equal('Salt');
+    expect(
+      returned({
+        supplies: ['Wool', '-Salt', 'Gold'],
+        demands: { home: ['Gold'] },
+      })
+    ).equal('Wool');
+  });
+
+  it('fills half the food box of a city sent food, for nothing, with no route back (unit.cpp:718-735)', (): void => {
+    const { deliver, events, food, gold, research, goods, home, city } = setUp({
+      carried: 'Food',
+    });
+
+    deliver();
+
+    expect(food).eql([32]);
+    expect(gold).eql([]);
+    expect(research).eql([]);
+    expect(goods()).eql(['home-city Food']);
+    expect(events).eql([
+      [
+        'unit:trade-route-established',
+        { name: 'me' },
+        home,
+        city,
+        'Food',
+        0,
+        { demanded: 0, food: 32, returned: null },
+      ],
+    ]);
+  });
+
+  it('gives a full city no second route of food (city.cpp:1265)', (): void => {
+    const full = setUp({
+        carried: 'Food',
+        held: [
+          ['a', 1],
+          ['b', 1],
+          ['c', 1],
+        ],
+      }),
+      fed = setUp({
+        carried: 'Food',
+        held: [
+          ['a', 1],
+          ['b', 1],
+          ['c', 1],
+        ],
+      });
+
+    full.deliver();
+
+    expect(full.goods()).eql(['home-city Food', 'home-b null', 'home-c null']);
+
+    fed.tradeRouteRegistry.entries()[2].setGoods('Food');
+    fed.deliver();
+
+    expect(fed.goods()).eql(['home-a null', 'home-b null', 'home-c Food']);
   });
 
   it('finds no home for a unit whose player has no city', (): void => {
