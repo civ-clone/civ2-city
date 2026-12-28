@@ -41,6 +41,7 @@ import {
   captureRules,
   withCaptureDefaults,
 } from '../../lib/captureAftermath';
+import { KEEP_CAPTURED_BUILD_RULE } from '../../RuleIds';
 import { founderOf } from '../../lib/founder';
 import { keepCapturedBuild } from '@civ-clone/base-city-lifecycle/lib/captured';
 import { reassignWorkers } from '@civ-clone/base-city-lifecycle/lib/assignWorkers';
@@ -84,7 +85,7 @@ export const getRules: (
   ),
   // Whoever takes it, the item stays, at the new owner's price.
   new Captured(
-    'civ2-city:city/captured/keep-build',
+    KEEP_CAPTURED_BUILD_RULE,
     new Effect((capturedCity: City): void =>
       keepCapturedBuild(cityBuildRegistry.getByCity(capturedCity))
     )

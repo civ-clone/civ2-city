@@ -14,6 +14,7 @@ const Criterion_1 = require("@civ-clone/core-rule/Criterion");
 const Effect_1 = require("@civ-clone/core-rule/Effect");
 const InciteRevolt_1 = require("@civ-clone/base-unit-action-incite-revolt/InciteRevolt");
 const captureAftermath_1 = require("../../lib/captureAftermath");
+const RuleIds_1 = require("../../RuleIds");
 const founder_1 = require("../../lib/founder");
 const captured_1 = require("@civ-clone/base-city-lifecycle/lib/captured");
 const assignWorkers_1 = require("@civ-clone/base-city-lifecycle/lib/assignWorkers");
@@ -25,7 +26,7 @@ const getRules = (unitRegistry = UnitRegistry_1.instance, cityGrowthRegistry = C
     new Captured_1.default('civ2-city:city/captured/reset-build-progress', new Effect_1.default((capturedCity) => cityBuildRegistry.getByCity(capturedCity).progress().set(0))),
     new Captured_1.default('civ2-city:city/captured/stop-auto', new Effect_1.default((capturedCity) => cityBuildRegistry.getByCity(capturedCity).setAuto(false))),
     // Whoever takes it, the item stays, at the new owner's price.
-    new Captured_1.default('civ2-city:city/captured/keep-build', new Effect_1.default((capturedCity) => (0, captured_1.keepCapturedBuild)(cityBuildRegistry.getByCity(capturedCity)))),
+    new Captured_1.default(RuleIds_1.KEEP_CAPTURED_BUILD_RULE, new Effect_1.default((capturedCity) => (0, captured_1.keepCapturedBuild)(cityBuildRegistry.getByCity(capturedCity)))),
     // A city conquered from another than its founder (as Civ2 counts it: `lib/founder`) loses a citizen, so one of size 1 is destroyed; one taken by a
     //  Diplomat or Spy, or retaken by its founder, loses one only when it has one to spare (`city_capture_aftermath`).
     new Captured_1.default('civ2-city:city/captured/shrink', new Criterion_1.default((capturedCity, capturingPlayer, player, cause) => cityGrowthRegistry.getByCity(capturedCity).size() > 1 ||
