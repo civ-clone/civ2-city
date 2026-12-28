@@ -62,6 +62,7 @@ import Research from '@civ-clone/core-science/Yields/Research';
 import Superhighways from '@civ-clone/base-city-improvement-superhighways/Superhighways';
 import TradeRouteEstablished from '@civ-clone/base-unit-action-establish-trade-route/Rules/TradeRouteEstablished';
 import Unit from '@civ-clone/core-unit/Unit';
+import { adoptRouteGoods } from '../../lib/olderRouteGoods';
 import { attitude } from '@civ-clone/civ2-diplomacy/lib/relations';
 import {
   PendingEffectRegistry,
@@ -353,6 +354,7 @@ export const getRules = ({
         // The original would route a city to itself (a homeless unit whose nearest city is the one it enters); a route
         //  here always joins two cities.
         if (home !== city) {
+          adoptRouteGoods(pendingEffectRegistry, tradeRouteRegistry);
           addRoute(home, city, carried);
 
           if (!isFood) {

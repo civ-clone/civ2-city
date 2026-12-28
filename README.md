@@ -153,7 +153,8 @@ effective @COSMIC values; the tables by government are civ2-government's, and th
   count, which the original leaves unset, starts at 0. Hides, the first of the goods, can never be taken, as in the
   original. The window that lists the cities wanting some goods isn't here.
 - **Goods from an older save:** a city with none kept has its goods worked out when read, a unit with none carries one
-  picked by its id, as before, and a route with none pays as ever and takes no supply or demand.
+  picked by its id, as before, and a route with none pays as ever and takes no supply or demand. Goods web-renderer
+  kept for such a route (`lib/olderRouteGoods`) are put on it at the next delivery.
 - **Trade routes:** a homeless unit's nearest city is by the world's distance, and a unit whose player has no city earns
   nothing (the original falls back on city 0); a route never joins a city to itself. The −10 attitude both ways is
   only for players who have met (the original adjusts it regardless); entering the city makes contact first. Each

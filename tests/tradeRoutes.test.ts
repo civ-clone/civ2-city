@@ -26,6 +26,7 @@ import {
   PendingEffectRegistry,
 } from '@civ-clone/core-pending-effect';
 import { BASE_TRADE } from '../lib/baseTrade';
+import { ROUTE_GOODS, routeGoods } from '../lib/olderRouteGoods';
 import { expect } from 'chai';
 import { instanceOf } from './lib/stubs';
 import tradeRouteEstablished, {
@@ -566,6 +567,34 @@ describe('civ2-city:unit/trade-route-established/deliver', (): void => {
       ['home', 'c'],
       ['city', 'home'],
     ]);
+  });
+
+  it('takes the goods an older save kept for a route as the route’s own', (): void => {
+    const delivered = (carried: string) => {
+      const set = setUp({ carried }),
+        route = new TradeRoute(set.home, set.city);
+
+      set.tradeRouteRegistry.register(route);
+      set.pendingEffectRegistry.register(
+        new PendingEffect(ROUTE_GOODS, set.home, {
+          partner: set.city.id(),
+          goods: 'Wine',
+        })
+      );
+
+      expect(routeGoods(route, set.pendingEffectRegistry)).equal('Wine');
+
+      set.deliver();
+
+      expect(set.pendingEffectRegistry.getByHandler(ROUTE_GOODS)).eql([]);
+
+      return set
+        .goods()
+        .filter((route: string) => route.startsWith('home-city'));
+    };
+
+    expect(delivered('Wine')).eql(['home-city Wine']);
+    expect(delivered('Silk')).eql(['home-city Wine', 'home-city Silk']);
   });
 
   it('weighs a route a full city already has to the new partner as any other, not at its raw trade (city.cpp:1258-1290)', (): void => {

@@ -29,6 +29,7 @@ const Railroad_1 = require("@civ-clone/base-science-advance-railroad/Railroad");
 const Research_1 = require("@civ-clone/core-science/Yields/Research");
 const Superhighways_1 = require("@civ-clone/base-city-improvement-superhighways/Superhighways");
 const TradeRouteEstablished_1 = require("@civ-clone/base-unit-action-establish-trade-route/Rules/TradeRouteEstablished");
+const olderRouteGoods_1 = require("../../lib/olderRouteGoods");
 const relations_1 = require("@civ-clone/civ2-diplomacy/lib/relations");
 const core_pending_effect_1 = require("@civ-clone/core-pending-effect");
 const baseTrade_1 = require("../../lib/baseTrade");
@@ -213,6 +214,7 @@ const getRules = ({ capitalLink, pendingEffectRegistry = core_pending_effect_1.i
             // The original would route a city to itself (a homeless unit whose nearest city is the one it enters); a route
             //  here always joins two cities.
             if (home !== city) {
+                (0, olderRouteGoods_1.adoptRouteGoods)(pendingEffectRegistry, tradeRouteRegistry);
                 addRoute(home, city, carried);
                 if (!isFood) {
                     returned = returnGoods(city, home, carried);
