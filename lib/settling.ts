@@ -60,7 +60,10 @@ import { fertility } from '@civ-clone/civ2-world/lib/fertility';
 import governmentOf from './government';
 import { hasTrait } from '@civ-clone/core-unit/traits';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
-import { roundedPlayerPlace } from '@civ-clone/base-leader-personality/lib/playerPlace';
+import {
+  playerPlace,
+  roundedPlayerPlace,
+} from '@civ-clone/base-leader-personality/lib/playerPlace';
 
 // Where Civilization II's computer players found their cities, how many of their Settlers work the land instead, and
 //  when a city builds Settlers before anything else: `ai_orders_city_site`, `ai_civ_turn_assess` (OpenCiv2
@@ -125,11 +128,24 @@ interface Nearby {
   lowered: boolean;
 }
 
-/** The leader's `expand`: 1 Expansionist, −1 Perfectionist, 0 otherwise. */
+/**
+ * The leader's `expand`: 1 Expansionist, −1 Perfectionist, 0 otherwise. A player who stands between two of them counts
+ *  as the nearer: this is for the original's whole numbers (so many cities, so many Settlers), where a place between
+ *  would only move the step from half way to the first notch off the middle.
+ */
 export const expandOf = (
   player: Player,
   traitRegistry: TraitRegistry = traitRegistryInstance
 ): number => roundedPlayerPlace(traitRegistry, player, DevelopmentScale);
+
+/**
+ * The same as the player stands, anywhere from −1 to 1 (civ-clone/web-renderer#2454): for what is only weighed
+ *  against something that isn't a whole number of cities, as how many fertile tiles a city needs.
+ */
+export const exactExpandOf = (
+  player: Player,
+  traitRegistry: TraitRegistry = traitRegistryInstance
+): number => playerPlace(traitRegistry, player, DevelopmentScale);
 
 /**
  * How Civilization II's computer players settle, for one game. A tile's fertility, what's near it and its land mass are
@@ -513,7 +529,7 @@ export class Settling {
       density =
         CITY_DENSITY +
         (map.width() * 2 * map.height() >= LARGE_MAP ? 1 : 0) +
-        (alone ? expandOf(player, this._traitRegistry) + 1 : 0);
+        (alone ? exactExpandOf(player, this._traitRegistry) + 1 : 0);
 
     if (!this._fertile.has(landMass)) {
       this._fertile.set(

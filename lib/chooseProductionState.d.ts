@@ -70,7 +70,12 @@ export interface ChooseProductionDependencies {
   /** `game.best_human_rank`: the first human player by default (there are no power ranks yet). */
   bestHuman?: (player: Player) => Player | null;
 }
-/** The leader's `attack`: 1 Aggressive, −1 Friendly (rational), 0 otherwise (as civ2-diplomacy reads it). */
+/**
+ * The leader's `attack`: 1 Aggressive, −1 Friendly (rational), 0 otherwise (as civ2-diplomacy reads it). A player who
+ *  stands between two of them counts as the nearer, here and for `civilizeOf` (civ-clone/web-renderer#2454):
+ *  `chooseProduction` is the original's whole-number arithmetic (divisions that drop the remainder, shifts, tests
+ *  against 0), which a place between would be cut off by, not blended.
+ */
 export declare const attackOf: (
   player: Player,
   traitRegistry?: TraitRegistry
