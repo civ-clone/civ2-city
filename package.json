@@ -74,6 +74,7 @@
     "@civ-clone/base-city-improvement-temple": "^0.1.0",
     "@civ-clone/base-city-improvement-university": "^0.1.0",
     "@civ-clone/base-city-lifecycle": "^0.1.4",
+    "@civ-clone/base-city-state": "^0.1.0",
     "@civ-clone/base-city-specialist-entertainer": "^0.1.0",
     "@civ-clone/base-city-specialist-scientist": "^0.1.0",
     "@civ-clone/base-city-specialist-taxcollector": "^0.1.0",

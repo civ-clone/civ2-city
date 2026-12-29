@@ -15,6 +15,7 @@ import {
   instance as turnInstance,
 } from '@civ-clone/core-turn-based-game/Turn';
 import { FundedBuild, fundingOf } from '../../lib/computerProduction';
+import { isCapitalization } from '@civ-clone/base-city-improvement-capitalization/lib/capitalizationRules';
 import { spaceRace } from '../../lib/spaceRace';
 import { power, powerRanks } from '../../lib/capture';
 import { IBuildable as Buildable } from '@civ-clone/core-city-build/Buildable';
@@ -50,6 +51,8 @@ export type ComputerProductionDependencies = Required<
     | 'wonderRegistry'
   >
 > & {
+  /** The players the original has none of, who buy as the shared AI does and have no power rank. None by default. */
+  isCityState?: (player: Player) => boolean;
   playerTreasuryRegistry?: PlayerTreasuryRegistry;
   turn?: Turn;
 };
@@ -90,6 +93,7 @@ export const getRules = (
       cityRegistry,
       clientRegistry,
       gameDifficultyRegistry,
+      isCityState = () => false,
       pendingEffectRegistry,
       playerRegistry,
       playerResearchRegistry,
@@ -130,7 +134,10 @@ export const getRules = (
       const ranks = powerRanks(
         playerRegistry
           .entries()
-          .filter((player: Player): boolean => !isBarbarian(player))
+          .filter(
+            (player: Player): boolean =>
+              !isBarbarian(player) && !isCityState(player)
+          )
           .map((player: Player): [Player, number] => [
             player,
             power(
@@ -189,7 +196,11 @@ export const getRules = (
       new Effect((city: City, treasury: PlayerTreasury): Funding | null => {
         const player = city.player();
 
-        if (treasury.yield() !== Gold || isHuman(player, clientRegistry)) {
+        if (
+          treasury.yield() !== Gold ||
+          isHuman(player, clientRegistry) ||
+          isCityState(player)
+        ) {
           return null;
         }
 
@@ -197,7 +208,8 @@ export const getRules = (
           item = itemOf(city),
           gold = Math.floor(treasury.value());
 
-        if (item === null || !(cityBuild.remaining() > 0) || gold <= 0) {
+        // What's in Capitalization's box becomes gold as it is.
+        if (item === null || isCapitalization(item)) {
           return { shields: 0, cost: 0 };
         }
 

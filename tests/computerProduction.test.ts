@@ -1,6 +1,7 @@
 import { FundingState, fundingOf } from '../lib/computerProduction';
 import { atLevel, instanceOf, playedBy } from './lib/stubs';
 import ApolloProgram from '@civ-clone/base-wonder-apolloprogram/ApolloProgram';
+import Capitalization from '@civ-clone/base-city-improvement-capitalization/Capitalization';
 import City from '@civ-clone/core-city/City';
 import Colossus from '@civ-clone/base-wonder-colossus/Colossus';
 import CureForCancer from '@civ-clone/base-wonder-cureforcancer/CureForCancer';
@@ -91,6 +92,17 @@ describe('what a computer player pays into a build', (): void => {
     expect(shields({ build: 'palace', remaining: 0 })).equal(0);
   });
 
+  it('sells what the build has too many of, as after a change to something cheaper', (): void => {
+    // `int_clamp(0, 0, 50 - 392)` is -342, and its refund -102 / 8: 500 gold becomes 830.
+    expect(
+      funding({ gold: 500, progress: 392, remaining: -342, difficulty: 3 })
+    ).eql({ shields: -342, cost: -330 });
+    // Whatever share it would have paid in.
+    expect(
+      funding({ build: 'palace', gold: 0, progress: 60, remaining: -10 })
+    ).eql({ shields: -10, cost: -10 });
+  });
+
   it('costs a little less the higher the level and the better the best person is doing', (): void => {
     const cost = (overrides: Partial<FundingState>): number =>
       funding({
@@ -128,7 +140,12 @@ describe("the Wonders' groups", (): void => {
 });
 
 describe("a computer player's production, as the shared AI asks", (): void => {
-  const setUp = (item: unknown, gold: number, automated = false) => {
+  const setUp = (
+    item: unknown,
+    gold: number,
+    automated = false,
+    cityState = false
+  ) => {
     const computer = instanceOf(Player),
       person = instanceOf(Player),
       players = [computer, person],
@@ -167,6 +184,7 @@ describe("a computer player's production, as the shared AI asks", (): void => {
           ? playedBy(person, computer)
           : playedBy(person),
         gameDifficultyRegistry: atLevel(3),
+        isCityState: () => cityState,
         pendingEffectRegistry: new PendingEffectRegistry(),
         playerRegistry: { entries: () => players } as any,
         playerResearchRegistry: {
@@ -205,5 +223,13 @@ describe("a computer player's production, as the shared AI asks", (): void => {
 
   it("leaves a person's cities to buy as they do", (): void => {
     expect(setUp(Temple, 5120, true)).equal(null);
+  });
+
+  it("leaves a city state's, which the original has none of, to buy as the shared AI does", (): void => {
+    expect(setUp(Temple, 5120, false, true)).equal(null);
+  });
+
+  it('pays nothing into Capitalization, whose box becomes gold as it is', (): void => {
+    expect(setUp(Capitalization, 5120)).eql({ shields: 0, cost: 0 });
   });
 });

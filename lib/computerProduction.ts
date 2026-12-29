@@ -1,6 +1,6 @@
 // What Civilization II's computer players pay into each city's build every turn (OpenCiv2
 //  `src/auto/city_production.cpp` `city_process_production_ai_buy`, richardpenman/civ2@49f26ec). Plain numbers in.
-import { clamp, div } from './chooseProduction';
+import { div } from './chooseProduction';
 
 /** What a city is building, as `city_process_production_ai_buy` tells builds apart. */
 export type FundedBuild =
@@ -15,7 +15,7 @@ export interface FundingState {
   build: FundedBuild;
   /** What the player holds. */
   gold: number;
-  /** Shields in the box, and still to go. */
+  /** Shields in the box, and still to go: less than 0 for more than it needs. */
   progress: number;
   remaining: number;
   /** The city is in disorder (`CITYF_DISORDER`), or has no unit in it (`tile_unit_owner`). */
@@ -36,7 +36,9 @@ export interface FundingState {
 
 /**
  * The gold a computer player puts into a city's build this turn, each a shield, and how much less it costs (`refund`):
- *  a share of what it holds, by what the city builds, and a 512th more once it holds over 2,000.
+ *  a share of what it holds, by what the city builds, and a 512th more once it holds over 2,000. Never more than the
+ *  build still needs, so where it has more already, as after a change to something cheaper, those shields come out and are
+ *  paid for (`int_clamp(0, gold_spent, cost - shield_box)`, which answers the last of the three when it's below 0).
  *
  * Not here: the 64th for a unit whose role is the player's policy on the land mass (`continent_policy`), which only the
  *  original's assessment gives: the shared AI buys the defenders its cities are short of itself.
@@ -89,7 +91,7 @@ export const fundingOf = (
     spent += s.gold >> 9;
   }
 
-  spent = clamp(spent, 0, Math.max(0, Math.ceil(s.remaining)));
+  spent = Math.min(Math.max(0, spent), Math.ceil(s.remaining));
 
   let refund = div(
     div(s.difficulty * spent, 10),

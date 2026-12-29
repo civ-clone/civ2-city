@@ -1,3 +1,4 @@
+import { isCityState } from '@civ-clone/base-city-state/cityStateOf';
 import { Game, defaultGame } from '@civ-clone/core-game';
 import cityAutoBuild from './Rules/City/auto-build';
 import cityBuildPriority from './Rules/City/build-priority';
@@ -301,6 +302,7 @@ export const register = (game: Game): void => {
       cityRegistry: game.cities,
       clientRegistry: game.clients,
       gameDifficultyRegistry: game.difficulty,
+      isCityState: (player) => isCityState(game, player),
       pendingEffectRegistry: game.pendingEffects,
       playerRegistry: game.players,
       playerResearchRegistry: game.playerResearch,

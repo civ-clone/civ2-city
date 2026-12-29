@@ -7,6 +7,7 @@ const PlayerTreasuryRegistry_1 = require("@civ-clone/core-treasury/PlayerTreasur
 const ProductionFunding_1 = require("@civ-clone/base-strategy-ai/Rules/ProductionFunding");
 const Turn_1 = require("@civ-clone/core-turn-based-game/Turn");
 const computerProduction_1 = require("../../lib/computerProduction");
+const capitalizationRules_1 = require("@civ-clone/base-city-improvement-capitalization/lib/capitalizationRules");
 const spaceRace_1 = require("../../lib/spaceRace");
 const capture_1 = require("../../lib/capture");
 const Effect_1 = require("@civ-clone/core-rule/Effect");
@@ -38,7 +39,7 @@ const eachTurn = (turn, work) => {
 };
 /** What Civilization II's computer players pay into their cities' builds (`lib/computerProduction`), for the shared AI. */
 const getRules = (dependencies) => {
-    const { cityBuildRegistry, cityGrowthRegistry, cityRegistry, clientRegistry, gameDifficultyRegistry, pendingEffectRegistry, playerRegistry, playerResearchRegistry, playerTreasuryRegistry = PlayerTreasuryRegistry_1.instance, spaceshipRegistry, turn = Turn_1.instance, unitRegistry, wonderRegistry, } = dependencies, race = (0, spaceRace_1.spaceRace)({
+    const { cityBuildRegistry, cityGrowthRegistry, cityRegistry, clientRegistry, gameDifficultyRegistry, isCityState = () => false, pendingEffectRegistry, playerRegistry, playerResearchRegistry, playerTreasuryRegistry = PlayerTreasuryRegistry_1.instance, spaceshipRegistry, turn = Turn_1.instance, unitRegistry, wonderRegistry, } = dependencies, race = (0, spaceRace_1.spaceRace)({
         clientRegistry,
         gameDifficultyRegistry,
         playerRegistry,
@@ -66,7 +67,7 @@ const getRules = (dependencies) => {
         }
         const ranks = (0, capture_1.powerRanks)(playerRegistry
             .entries()
-            .filter((player) => !(0, isBarbarian_1.default)(player))
+            .filter((player) => !(0, isBarbarian_1.default)(player) && !isCityState(player))
             .map((player) => [
             player,
             (0, capture_1.power)(advancesOf(player), cityRegistry
@@ -107,11 +108,14 @@ const getRules = (dependencies) => {
         new ProductionFunding_1.default(RuleIds_1.PRODUCTION_FUNDING_RULE, new Effect_1.default((city, treasury) => {
             var _a, _b;
             const player = city.player();
-            if (treasury.yield() !== Gold_1.default || (0, isHuman_1.default)(player, clientRegistry)) {
+            if (treasury.yield() !== Gold_1.default ||
+                (0, isHuman_1.default)(player, clientRegistry) ||
+                isCityState(player)) {
                 return null;
             }
             const cityBuild = cityBuildRegistry.getByCity(city), item = itemOf(city), gold = Math.floor(treasury.value());
-            if (item === null || !(cityBuild.remaining() > 0) || gold <= 0) {
+            // What's in Capitalization's box becomes gold as it is.
+            if (item === null || (0, capitalizationRules_1.isCapitalization)(item)) {
                 return { shields: 0, cost: 0 };
             }
             const people = rankedPeople(player), build = buildOf(player, item), group = build === 'wonder'

@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.register = void 0;
+const cityStateOf_1 = require("@civ-clone/base-city-state/cityStateOf");
 const core_game_1 = require("@civ-clone/core-game");
 const auto_build_1 = require("./Rules/City/auto-build");
 const build_priority_1 = require("./Rules/City/build-priority");
@@ -185,6 +186,7 @@ const register = (game) => {
         cityRegistry: game.cities,
         clientRegistry: game.clients,
         gameDifficultyRegistry: game.difficulty,
+        isCityState: (player) => (0, cityStateOf_1.isCityState)(game, player),
         pendingEffectRegistry: game.pendingEffects,
         playerRegistry: game.players,
         playerResearchRegistry: game.playerResearch,
