@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.register = void 0;
+const treatyLevel_1 = require("@civ-clone/base-diplomacy/lib/treatyLevel");
 const core_game_1 = require("@civ-clone/core-game");
 const auto_build_1 = require("./Rules/City/auto-build");
 const build_priority_1 = require("./Rules/City/build-priority");
@@ -180,6 +181,7 @@ const register = (game) => {
     // For the computer players to settle by: asked by nothing here.
     game.rules.register(...(0, settling_1.default)({
         allied: (0, allied_1.default)(game.interactions),
+        atWar: (player, other) => (0, treatyLevel_1.treatyLevel)({ interactionRegistry: game.interactions }, player, other) === treatyLevel_1.TreatyLevel.War,
         cityBuildRegistry: game.cityBuilds,
         cityRegistry: game.cities,
         landMassRegistry: game.landMasses,

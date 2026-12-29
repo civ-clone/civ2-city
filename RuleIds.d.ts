@@ -7,3 +7,5 @@ export declare const CITY_SITE_RULE = 'civ2-city:player/city-site';
 export declare const TERRAIN_WORKERS_RULE = 'civ2-city:player/terrain-workers';
 /** When a computer player's city builds Settlers before anything else (`Rules/Player/settling`). */
 export declare const SETTLERS_FIRST_RULE = 'civ2-city:player/settlers-first';
+/** The science rate a computer player sets (`Rules/Player/settling`), as base-strategy-ai's `ScienceRateWanted`. */
+export declare const SCIENCE_RATE_RULE = 'civ2-city:player/science-rate';

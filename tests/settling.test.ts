@@ -21,6 +21,7 @@ import { expect } from 'chai';
 import getRules from '../Rules/Player/settling';
 import { governedBy, instanceOf } from './lib/stubs';
 import mapWorld from './lib/mapWorld';
+import { scienceRateWanted } from '@civ-clone/base-strategy-ai/Rules/ScienceRateWanted';
 import { settlersFirst } from '@civ-clone/base-strategy-ai/Rules/SettlersFirst';
 import { terrainWorkersWanted } from '@civ-clone/base-strategy-ai/Rules/TerrainWorkersWanted';
 
@@ -60,6 +61,7 @@ describe('how computer players settle', (): void => {
       units: Unit[] = [],
       builds = new Map<City, unknown>(),
       turn = { now: 1 },
+      war = { now: false },
       // What a tile's fertility is taken for: 10, unless it's said here.
       fertilities = new Map<Tile, number>(),
       world = await mapWorld(map, ruleRegistry, landMassRegistry, {
@@ -83,6 +85,7 @@ describe('how computer players settle', (): void => {
               builds.has(city) ? { item: () => builds.get(city) } : null,
           }),
         } as any,
+        atWar: () => war.now,
         cityRegistry,
         landMassRegistry,
         playerGovernmentRegistry: governedBy(Government),
@@ -127,6 +130,7 @@ describe('how computer players settle', (): void => {
       ruleRegistry,
       settling,
       site: (x: number, y: number) => settling.site(player, world.get(x, y)),
+      war,
       unit: (
         x: number,
         y: number,
@@ -391,6 +395,49 @@ describe('how computer players settle', (): void => {
     });
   });
 
+  describe('whether there’s land left to fill or fight for', (): void => {
+    it('should be with others on land that isn’t full, and not alone or on land that is', async (): Promise<void> => {
+      const { city, nextTurn, player, rival, settling, unit } = await setUp({
+        mapMaking: true,
+      });
+
+      expect(settling.needsExpansion(player)).equal(false);
+      city(1, 15);
+      expect(settling.needsExpansion(player)).equal(false);
+
+      nextTurn();
+      unit(2, 16, { attack: 1, owner: rival });
+      expect(settling.needsExpansion(player)).equal(true);
+
+      nextTurn();
+      city(10, 17, rival);
+      city(5, 17, rival);
+      city(5, 15, rival);
+      expect(settling.needsExpansion(player)).equal(false);
+    });
+
+    it('should be with an enemy’s units on it, or a barbarian city, full or not', async (): Promise<void> => {
+      const { city, nextTurn, player, rival, settling, unit, war } =
+        await setUp({ mapMaking: true });
+
+      city(1, 15);
+      city(5, 15);
+      city(10, 17);
+      unit(2, 16, { attack: 1, owner: rival });
+      expect(settling.needsExpansion(player)).equal(false);
+
+      nextTurn();
+      war.now = true;
+      expect(settling.needsExpansion(player)).equal(true);
+
+      nextTurn();
+      war.now = false;
+      rival.setCivilization(new Barbarian());
+      city(8, 15, rival);
+      expect(settling.needsExpansion(player)).equal(true);
+    });
+  });
+
   it('should answer the shared AI’s rules, and forget the terrain when it changes', async (): Promise<void> => {
     const { city, dependencies, player, ruleRegistry, settling, world } =
         await setUp(),
@@ -411,6 +458,15 @@ describe('how computer players settle', (): void => {
     city(5, 6);
     city(9, 6);
     expect(terrainWorkersWanted(ruleRegistry, player)).equal(1);
+    // Alone on its land, so a step more than half.
+    expect(
+      scienceRateWanted(ruleRegistry, player, {
+        luxuries: 0,
+        gold: 0,
+        scienceBias: 0,
+        turn: 1,
+      })
+    ).equal(6);
 
     ruleRegistry.process(TerrainChanged, tile, tile.terrain());
     expect(forgot).equal(1);

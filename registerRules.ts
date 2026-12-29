@@ -1,3 +1,8 @@
+import {
+  TreatyLevel,
+  treatyLevel,
+} from '@civ-clone/base-diplomacy/lib/treatyLevel';
+import Player from '@civ-clone/core-player/Player';
 import { Game, defaultGame } from '@civ-clone/core-game';
 import cityAutoBuild from './Rules/City/auto-build';
 import cityBuildPriority from './Rules/City/build-priority';
@@ -296,6 +301,12 @@ export const register = (game: Game): void => {
   game.rules.register(
     ...playerSettling({
       allied: alliedBy(game.interactions),
+      atWar: (player: Player, other: Player): boolean =>
+        treatyLevel(
+          { interactionRegistry: game.interactions },
+          player,
+          other
+        ) === TreatyLevel.War,
       cityBuildRegistry: game.cityBuilds,
       cityRegistry: game.cities,
       landMassRegistry: game.landMasses,

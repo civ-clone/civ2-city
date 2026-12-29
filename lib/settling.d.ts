@@ -36,6 +36,8 @@ export interface SettlingDependencies {
   unitRegistry?: UnitRegistry;
   /** Whether two players are allied, whose cities and units the original counts twice. No one is unless given. */
   allied?: (player: Player, other: Player) => boolean;
+  /** Whether two players are at war. No one is unless given. */
+  atWar?: (player: Player, other: Player) => boolean;
 }
 /** The leader's `expand`: 1 Expansionist, −1 Perfectionist, 0 otherwise. */
 export declare const expandOf: (
@@ -49,10 +51,9 @@ export declare const expandOf: (
  */
 export declare class Settling {
   private _allied;
+  private _atWar;
   private _cityBuildRegistry;
   private _cityRegistry;
-  private _crowded;
-  private _crowdedTurn;
   private _fertile;
   private _fertility;
   private _landMasses;
@@ -61,6 +62,8 @@ export declare class Settling {
   private _playerGovernmentRegistry;
   private _playerResearchRegistry;
   private _ruleRegistry;
+  private _standings;
+  private _standingsTurn;
   private _terrainFeatureRegistry;
   private _traitRegistry;
   private _turn;
@@ -77,6 +80,7 @@ export declare class Settling {
     turn,
     unitRegistry,
     allied,
+    atWar,
   }?: SettlingDependencies);
   /** Forget what the terrain decides, after a tile's changes. */
   invalidate(): void;
@@ -110,10 +114,17 @@ export declare class Settling {
    *  barbarian's.
    */
   isCrowded(player: Player, landMass: LandMass): boolean;
+  /**
+   * Whether the player has land left to fill or fight for (`civ_turn`'s `needs_expansion`, `src/auto/civ.cpp`): a land
+   *  mass with a city of its own that isn't crowded and has others on it but allies, or that has an enemy's units on it
+   *  or a barbarian city.
+   */
+  needsExpansion(player: Player): boolean;
+  private standing;
   /** The tile's fertility as the map was made (civ2-world), 0 or 8 to 15. */
   fertility(tile: Tile): number;
   private landMass;
   private nearby;
-  private workOutCrowded;
+  private workOutStanding;
 }
 export default Settling;

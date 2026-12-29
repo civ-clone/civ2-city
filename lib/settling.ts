@@ -93,6 +93,16 @@ export interface SettlingDependencies {
   unitRegistry?: UnitRegistry;
   /** Whether two players are allied, whose cities and units the original counts twice. No one is unless given. */
   allied?: (player: Player, other: Player) => boolean;
+  /** Whether two players are at war. No one is unless given. */
+  atWar?: (player: Player, other: Player) => boolean;
+}
+
+// How a land mass stands for a player: whether it's crowded, whether nobody else but an ally is there, and whether an
+//  enemy is.
+interface Standing {
+  crowded: boolean;
+  alone: boolean;
+  enemies: boolean;
 }
 
 // A city that would lower `tile`'s fertility, or be near enough to rule it out, could only be on one of these: each with
@@ -117,10 +127,9 @@ export const expandOf = (
  */
 export class Settling {
   private _allied: (player: Player, other: Player) => boolean;
+  private _atWar: (player: Player, other: Player) => boolean;
   private _cityBuildRegistry: CityBuildRegistry;
   private _cityRegistry: CityRegistry;
-  private _crowded: Map<string, boolean> = new Map();
-  private _crowdedTurn: number | null = null;
   private _fertile: WeakMap<LandMass, number> = new WeakMap();
   private _fertility: WeakMap<Tile, number> = new WeakMap();
   private _landMasses: WeakMap<Tile, LandMass | null> = new WeakMap();
@@ -129,6 +138,8 @@ export class Settling {
   private _playerGovernmentRegistry: PlayerGovernmentRegistry;
   private _playerResearchRegistry: PlayerResearchRegistry;
   private _ruleRegistry: RuleRegistry;
+  private _standings: Map<string, Standing> = new Map();
+  private _standingsTurn: number | null = null;
   private _terrainFeatureRegistry: TerrainFeatureRegistry;
   private _traitRegistry: TraitRegistry;
   private _turn: Turn;
@@ -146,8 +157,10 @@ export class Settling {
     turn = turnInstance,
     unitRegistry = unitRegistryInstance,
     allied = (): boolean => false,
+    atWar = (): boolean => false,
   }: SettlingDependencies = {}) {
     this._allied = allied;
+    this._atWar = atWar;
     this._cityBuildRegistry = cityBuildRegistry;
     this._cityRegistry = cityRegistry;
     this._landMassRegistry = landMassRegistry;
@@ -162,7 +175,7 @@ export class Settling {
 
   /** Forget what the terrain decides, after a tile's changes. */
   invalidate(): void {
-    this._crowdedTurn = null;
+    this._standingsTurn = null;
     this._fertile = new WeakMap();
     this._fertility = new WeakMap();
     this._landMasses = new WeakMap();
@@ -319,19 +332,46 @@ export class Settling {
    *  barbarian's.
    */
   isCrowded(player: Player, landMass: LandMass): boolean {
+    return this.standing(player, landMass).crowded;
+  }
+
+  /**
+   * Whether the player has land left to fill or fight for (`civ_turn`'s `needs_expansion`, `src/auto/civ.cpp`): a land
+   *  mass with a city of its own that isn't crowded and has others on it but allies, or that has an enemy's units on it
+   *  or a barbarian city.
+   */
+  needsExpansion(player: Player): boolean {
+    return [
+      ...new Set(
+        this._cityRegistry
+          .getByPlayer(player)
+          .map((city: City): LandMass | null => this.landMass(city.tile()))
+      ),
+    ].some((landMass: LandMass | null): boolean => {
+      if (landMass === null) {
+        return false;
+      }
+
+      const { crowded, alone, enemies } = this.standing(player, landMass);
+
+      return enemies || (!crowded && !alone);
+    });
+  }
+
+  private standing(player: Player, landMass: LandMass): Standing {
     const turn = this._turn.value(),
       key = `${player.id()}:${landMass.id()}`;
 
-    if (this._crowdedTurn !== turn) {
-      this._crowded.clear();
-      this._crowdedTurn = turn;
+    if (this._standingsTurn !== turn) {
+      this._standings.clear();
+      this._standingsTurn = turn;
     }
 
-    if (!this._crowded.has(key)) {
-      this._crowded.set(key, this.workOutCrowded(player, landMass));
+    if (!this._standings.has(key)) {
+      this._standings.set(key, this.workOutStanding(player, landMass));
     }
 
-    return this._crowded.get(key)!;
+    return this._standings.get(key)!;
   }
 
   /** The tile's fertility as the map was made (civ2-world), 0 or 8 to 15. */
@@ -379,7 +419,7 @@ export class Settling {
     return this._nearby.get(tile)!;
   }
 
-  private workOutCrowded(player: Player, landMass: LandMass): boolean {
+  private workOutStanding(player: Player, landMass: LandMass): Standing {
     let knowsMapMaking = false;
 
     try {
@@ -390,11 +430,8 @@ export class Settling {
       // A player with no research, as the barbarians.
     }
 
-    if (!knowsMapMaking) {
-      return false;
-    }
-
-    let alone = true;
+    let alone = true,
+      enemies = false;
 
     // How many times the original counts something of `other`'s: its own twice, an ally's twice, anyone else's once.
     const share = (other: Player): number => {
@@ -409,11 +446,17 @@ export class Settling {
       cities = this._cityRegistry
         .entries()
         .filter(
-          (city: City): boolean =>
-            !isBarbarian(city.player()) &&
-            this.landMass(city.tile()) === landMass
+          (city: City): boolean => this.landMass(city.tile()) === landMass
         )
-        .reduce((total, city) => total + share(city.player()), 0),
+        .reduce((total, city) => {
+          if (isBarbarian(city.player())) {
+            enemies = true;
+
+            return total;
+          }
+
+          return total + share(city.player());
+        }, 0),
       units = this._unitRegistry
         .entries()
         .filter(
@@ -423,7 +466,12 @@ export class Settling {
             unit.attack().value() > 0 &&
             this.landMass(unit.tile()) === landMass
         )
-        .reduce((total, unit) => total + share(unit.player()), 0),
+        .reduce((total, unit) => {
+          enemies ||=
+            unit.player() !== player && this._atWar(player, unit.player());
+
+          return total + share(unit.player());
+        }, 0),
       [first] = landMass.tiles(),
       map = first.map(),
       density =
@@ -440,10 +488,14 @@ export class Settling {
       );
     }
 
-    return (
-      this._fertile.get(landMass)! < cities * density + 2 ||
-      landMass.tiles().length < units * 2
-    );
+    return {
+      crowded:
+        knowsMapMaking &&
+        (this._fertile.get(landMass)! < cities * density + 2 ||
+          landMass.tiles().length < units * 2),
+      alone,
+      enemies,
+    };
   }
 }
 
