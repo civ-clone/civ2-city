@@ -451,7 +451,7 @@ describe('how computer players settle', (): void => {
       expect(await most(Perfectionist)).equal(3);
     });
 
-    it('should not be with Settlers of a city’s on the land already, whether or not a city’s own', async (): Promise<void> => {
+    it('should not be with Settlers of a city’s on the land already, though the game’s first don’t count', async (): Promise<void> => {
       const { city, settling, unit } = await setUp(),
         first = city(1, 6),
         other = await setUp(),
@@ -465,7 +465,7 @@ describe('how computer players settle', (): void => {
 
       // The game's first belong to no city.
       other.unit(3, 6);
-      expect(other.settling.settlersFirst(otherFirst)).equal(false);
+      expect(other.settling.settlersFirst(otherFirst)).equal(true);
     });
 
     it('should not be with Settlers being built in another city on the land, but whatever it builds itself', async (): Promise<void> => {

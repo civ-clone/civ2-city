@@ -273,8 +273,8 @@ export class Settling {
    *  the player's cities, 5 for a leader who expands and 3 for a perfectionist. A `continent_policy` of 1 (it has to
    *  defend itself there), which would make it one or two fewer, isn't worked out: it's always taken for 5.
    *
-   * Settlers of no city, as those that begin the game, count like any others: the original means to leave them out, but
-   *  asks it of a unit type past the last (`unit_types[0x3e]`, `_count_units`).
+   * Settlers of no city, as those that begin the game, aren't counted: the original means to leave them out, but asks
+   *  whether they're Settlers of a unit type past the last (`unit_types[0x3e]`), so what it does isn't certain.
    */
   settlersFirst(city: City): boolean {
     const player = city.player(),
@@ -309,6 +309,7 @@ export class Settling {
         .some(
           (unit: Unit): boolean =>
             unit.hasTrait(FoundsCities) &&
+            Boolean(unit.city()) &&
             this.landMass(unit.tile()) === landMass
         ) &&
       !this.isCrowded(player, landMass)
