@@ -68,43 +68,49 @@ export const settleCapturedBuild = (
 
   const item = cityBuild.building()?.item() ?? null;
 
-  if (item !== null && pending !== null) {
-    const settle = (): void => {
-      if (city.player() === captor && cityBuild.building()?.item() === item) {
-        settleCapturedBuild(city, cityBuild, unitRegistry, {
-          clientRegistry,
-          ruleRegistry,
-        });
-      }
-    };
+  // The price is theirs from now on.
+  keepCapturedBuild(cityBuild);
 
-    // The price is theirs from now on.
-    keepCapturedBuild(cityBuild);
-    pending.then(settle, settle);
-
+  if (item === null) {
     return;
   }
 
-  if (item === null || cityBuild.getAvailable(item)) {
-    keepCapturedBuild(cityBuild);
+  // Their queue from here on is their own, so it's left alone.
+  const settle = (): void => {
+    if (
+      city.destroyed() ||
+      city.player() !== captor ||
+      cityBuild.building()?.item() !== item ||
+      cityBuild.getAvailable(item)
+    ) {
+      return;
+    }
 
-    return;
-  }
+    const defenders = cityBuild
+      .available()
+      .map((available: BuildItem): Buildable => available.item())
+      .filter(
+        (Item: Buildable): boolean =>
+          Object.prototype.isPrototypeOf.call(Unit, Item) &&
+          hasRole(Item as unknown as typeof Unit, DefendRole, ruleRegistry)
+      );
 
-  const defenders = cityBuild
-    .available()
-    .map((available: BuildItem): Buildable => available.item())
-    .filter(
-      (Item: Buildable): boolean =>
-        Object.prototype.isPrototypeOf.call(Unit, Item) &&
-        hasRole(Item as unknown as typeof Unit, DefendRole, ruleRegistry)
-    );
+    if (defenders.length === 0) {
+      clearCapturedBuild(cityBuild);
 
-  clearCapturedBuild(cityBuild);
+      return;
+    }
 
-  if (defenders.length > 0) {
     cityBuild.build(defenders[defenders.length - 1]);
+  };
+
+  if (pending === null) {
+    settle();
+
+    return;
   }
+
+  pending.then(settle, settle);
 };
 
 export default settleCapturedBuild;

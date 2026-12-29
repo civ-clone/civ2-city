@@ -75,7 +75,7 @@ effective @COSMIC values; the tables by government are civ2-government's, and th
 - **Capture** (`Rules/City/captured`, `lib/captureAftermath`, numbers in `lib/capture`): the box is emptied, Auto
   turned off and the previous owner's queue dropped. A computer player and the barbarians choose what to build again,
   the barbarians starting from the unit that took the city; a person's city goes on with the item if they can build it,
-  or else with the last defensive unit they can (`lib/capturedBuild`). The city loses a citizen, unless it was incited or retaken by its founder and has
+  or else with the last defensive unit they can, once they have chosen the advance they take (`lib/capturedBuild`). The city loses a citizen, unless it was incited or retaken by its founder and has
   only one. The founder is Civ2's (`lib/founder`): the loser of the city's last capture, or its owner once 63 turns
   have passed since, or the player who founded it if it was never taken; kept in the save as a pending effect. A city
   captured in a game saved before this record existed keeps its original player as its founder until it is taken again.

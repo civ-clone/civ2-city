@@ -221,10 +221,13 @@ describe('what a captured city builds', (): void => {
     expect(building()).equal(Temple);
     expect(cityBuild.queued()).eql([]);
 
+    // What they queue meanwhile is theirs.
+    cityBuild.enqueue(Phalanx as any);
     allowed.add(Temple);
     choose();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(building()).equal(Temple);
+    expect(cityBuild.queued()).eql([Phalanx]);
   });
 
   it('goes on to a defensive unit once they have chosen one that doesn’t, unless they have chosen a build by then', async (): Promise<void> => {
@@ -245,7 +248,7 @@ describe('what a captured city builds', (): void => {
     expect(two.cityBuild.queued()).eql([Phalanx]);
   });
 
-  it('is settled once the captor has what it steals and the city has lost what it loses', async (): Promise<void> => {
+  it('is settled once the city has lost what it loses', async (): Promise<void> => {
     const { captor, city, cityBuild, game } = await setUp(),
       order: string[] = [],
       ruleRegistry = new RuleRegistry(),
@@ -265,7 +268,7 @@ describe('what a captured city builds', (): void => {
     ruleRegistry.register(
       ...keep,
       new Captured(new Effect(() => order.push('normal'))),
-      // Where civ2-science's stolen advance and civ2-city-improvement's lost improvements run at the latest.
+      // As late as anything that changes what the city can build runs.
       new Captured(new Priority(2500), new Effect(() => order.push('stolen'))),
       new Captured(new Low(), new Effect(() => order.push('low')))
     );
