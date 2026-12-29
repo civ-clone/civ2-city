@@ -112,8 +112,8 @@ export const expandOf = (
 
 /**
  * How Civilization II's computer players settle, for one game. A tile's fertility, what's near it and its land mass are
- *  worked out once, until `invalidate()`, which civ2-city's `TerrainChanged` rule calls: the original works fertility
- *  out as the map is made and keeps it, but it isn't saved here, so a game loaded has to come to the same.
+ *  worked out once, until `invalidate()`, which civ2-city's `TerrainChanged` rule calls: nothing of it is saved, so a game
+ *  loaded has to come to the same.
  */
 export class Settling {
   private _allied: (player: Player, other: Player) => boolean;
@@ -173,8 +173,9 @@ export class Settling {
    *  no less than 15 less the distance to the nearest city, or where the player has no city on the land mass. A tile a
    *  city works is never one.
    *
-   * The original's Settlers stand five turns on the best tile round them that isn't far enough from a city and then
-   *  found a city there all the same (`aux_timer`). Such a tile is a `crowded` site here, while its land mass isn't full.
+   * The original's Settlers go to the best tile round them, and where it isn't far enough from a city they found one
+   *  there all the same once `aux_timer`, which counts the turns they've found nothing better to do, is up to 5. Such a
+   *  tile is a `crowded` site here, while its land mass isn't full.
    */
   site(player: Player, tile: Tile): CitySiteWorth | null {
     if (!tile.isLand()) {
@@ -271,6 +272,9 @@ export class Settling {
    *  its land mass isn't crowded, has none of the player's Settlers on it nor being built there, and has fewer than 4 of
    *  the player's cities, 5 for a leader who expands and 3 for a perfectionist. A `continent_policy` of 1 (it has to
    *  defend itself there), which would make it one or two fewer, isn't worked out: it's always taken for 5.
+   *
+   * Settlers of no city, as those that begin the game, count like any others: the original means to leave them out, but
+   *  asks it of a unit type past the last (`unit_types[0x3e]`, `_count_units`).
    */
   settlersFirst(city: City): boolean {
     const player = city.player(),
@@ -300,13 +304,13 @@ export class Settling {
           hasTrait(item, FoundsCities, this._ruleRegistry)
         );
       }) &&
-      !this._unitRegistry.getByPlayer(player).some(
-        (unit: Unit): boolean =>
-          unit.hasTrait(FoundsCities) &&
-          // One that began the game belongs to no city, and isn't counted.
-          Boolean(unit.city()) &&
-          this.landMass(unit.tile()) === landMass
-      ) &&
+      !this._unitRegistry
+        .getByPlayer(player)
+        .some(
+          (unit: Unit): boolean =>
+            unit.hasTrait(FoundsCities) &&
+            this.landMass(unit.tile()) === landMass
+        ) &&
       !this.isCrowded(player, landMass)
     );
   }
@@ -334,7 +338,10 @@ export class Settling {
     return this._crowded.get(key)!;
   }
 
-  /** The tile's fertility as the map was made (civ2-world), 0 or 8 to 15. */
+  /**
+   * The tile's fertility, 0 or 8 to 15 (civ2-world), as its terrain is now. The original works it out once, as the map is
+   *  made (`mapgen_calc_fertility`), and keeps it whatever becomes of the terrain.
+   */
   fertility(tile: Tile): number {
     if (!this._fertility.has(tile)) {
       this._fertility.set(tile, fertility(tile, this._terrainFeatureRegistry));

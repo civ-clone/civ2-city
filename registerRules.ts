@@ -38,6 +38,7 @@ import cityYield from './Rules/City/yield';
 import treasuryIncome from './Rules/Treasury/income';
 import governmentTerms from './Rules/Government/terms';
 import playerAction from './Rules/Player/action';
+import playerProduction from './Rules/Player/production';
 import playerSettling from './Rules/Player/settling';
 import playerTurnEnd from './Rules/Player/turn-end';
 import playerTurnStart from './Rules/Player/turn-start';
@@ -291,6 +292,25 @@ export const register = (game: Game): void => {
 
   // For players to compare governments by: asked by nothing here.
   game.rules.register(...governmentTerms());
+
+  // For the computer players to get their builds done by: asked by nothing here.
+  game.rules.register(
+    ...playerProduction({
+      cityBuildRegistry: game.cityBuilds,
+      cityGrowthRegistry: game.cityGrowth,
+      cityRegistry: game.cities,
+      clientRegistry: game.clients,
+      gameDifficultyRegistry: game.difficulty,
+      pendingEffectRegistry: game.pendingEffects,
+      playerRegistry: game.players,
+      playerResearchRegistry: game.playerResearch,
+      spaceshipRegistry: game.spaceships,
+      unitRegistry: game.units,
+      wonderRegistry: game.wonders,
+      playerTreasuryRegistry: game.playerTreasuries,
+      turn: game.turn,
+    })
+  );
 
   // For the computer players to settle by: asked by nothing here.
   game.rules.register(
