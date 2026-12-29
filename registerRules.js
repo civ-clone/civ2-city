@@ -41,6 +41,7 @@ const yield_1 = require("./Rules/City/yield");
 const income_1 = require("./Rules/Treasury/income");
 const terms_1 = require("./Rules/Government/terms");
 const action_1 = require("./Rules/Player/action");
+const production_1 = require("./Rules/Player/production");
 const settling_1 = require("./Rules/Player/settling");
 const turn_end_1 = require("./Rules/Player/turn-end");
 const turn_start_1 = require("./Rules/Player/turn-start");
@@ -177,6 +178,31 @@ const register = (game) => {
     }), ...(0, moved_1.default)(game.rules, game.workedTiles), ...(0, unsupported_1.default)());
     // For players to compare governments by: asked by nothing here.
     game.rules.register(...(0, terms_1.default)());
+    // For the computer players to get their builds done by: asked by nothing here.
+    game.rules.register(...(0, production_1.default)({
+        cityBuildRegistry: game.cityBuilds,
+        cityGrowthRegistry: game.cityGrowth,
+        cityImprovementRegistry: game.cityImprovements,
+        cityRegistry: game.cities,
+        clientRegistry: game.clients,
+        gameDifficultyRegistry: game.difficulty,
+        interactionRegistry: game.interactions,
+        landMassRegistry: game.landMasses,
+        pendingEffectRegistry: game.pendingEffects,
+        playerGovernmentRegistry: game.playerGovernments,
+        playerRegistry: game.players,
+        playerResearchRegistry: game.playerResearch,
+        playerTradeRatesRegistry: game.playerTradeRates,
+        ruleRegistry: game.rules,
+        spaceshipRegistry: game.spaceships,
+        specialistRegistry: game.specialists,
+        tileImprovementRegistry: game.tileImprovements,
+        traitRegistry: game.traits,
+        unitRegistry: game.units,
+        wonderRegistry: game.wonders,
+        playerTreasuryRegistry: game.playerTreasuries,
+        turn: game.turn,
+    }));
     // For the computer players to settle by: asked by nothing here.
     game.rules.register(...(0, settling_1.default)({
         allied: (0, allied_1.default)(game.interactions),

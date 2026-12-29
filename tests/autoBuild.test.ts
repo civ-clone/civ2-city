@@ -37,6 +37,7 @@ import Temple from '@civ-clone/base-city-improvement-temple/Temple';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import Unit from '@civ-clone/core-unit/Unit';
 import autoBuildRules from '../Rules/City/auto-build';
+import { PartBuilderState, buildsPart } from '../lib/computerProduction';
 import buildPriorityRules from '../Rules/City/build-priority';
 import { buildCosts } from '@civ-clone/core-city-build/Rules/BuildCost';
 import {
@@ -604,6 +605,69 @@ describe('Civ2 Auto: the spaceship structural (city_choose_production_spaceship_
       ImprovementId.SpaceshipStructural
     );
     expect(improvementIdOf(Habitation as unknown as Buildable)).equal(null);
+  });
+});
+
+// `city_choose_production_spaceship_score`: what a computer player's city makes of a part.
+describe("which of a computer player's cities build its ship", (): void => {
+  const race = (
+      overrides: Partial<PartBuilderState> = {}
+    ): PartBuilderState => ({
+      builders: 1,
+      humanBuilders: 0,
+      partsCost: 80,
+      bestHumanPartsCost: 0,
+      surplus: 5,
+      bestSurplus: 40,
+      ...overrides,
+    }),
+    computer = (overrides: Partial<ChooseProductionState> = {}) =>
+      state({ human: false, spaceRace: 1, humans: [], ...overrides });
+
+  it('has a more productive city build one where no other is, or people are ahead', (): void => {
+    // A Library for a city with 27 trade: 10 - 27 / 3, or 2 at the least, so 20 to a part's 40.
+    const library = [ImprovementId.Library],
+      busy = computer({ totalTrade: 27 }),
+      builds = (overrides: Partial<PartBuilderState>, of = busy): boolean =>
+        buildsPart(of, race(overrides), library);
+
+    expect(builds({ builders: 0, surplus: 20 })).true;
+    // Half of the most any city makes will do, or more than 19 whatever that is.
+    expect(builds({ builders: 0, surplus: 19 })).false;
+    expect(builds({ builders: 0, surplus: 19, bestSurplus: 38 })).true;
+    expect(builds({ builders: 0, surplus: 20, bestSurplus: 100 })).true;
+    expect(builds({ surplus: 20 })).false;
+    expect(builds({ surplus: 20, humanBuilders: 1, bestHumanPartsCost: 80 }))
+      .true;
+    expect(builds({ surplus: 20, humanBuilders: 1 })).false;
+    expect(builds({ surplus: 20 }, { ...busy, humanLaunched: true })).true;
+    // Not in disorder, nor on Chieftain.
+    expect(builds({ builders: 0, surplus: 20 }, { ...busy, disorder: true }))
+      .false;
+    expect(builds({ builders: 0, surplus: 20 }, { ...busy, difficulty: 0 }))
+      .false;
+  });
+
+  it('has any other build one where nothing else it could is wanted more', (): void => {
+    // A Library for 9 trade is 70; a part 40.
+    expect(buildsPart(computer(), race(), [ImprovementId.Library])).true;
+    expect(buildsPart(computer(), race(), [])).true;
+    expect(
+      buildsPart(computer({ totalTrade: 27 }), race(), [
+        ImprovementId.Aqueduct,
+        ImprovementId.Library,
+      ])
+    ).false;
+  });
+
+  it('has none build one once the ship has launched', (): void => {
+    expect(
+      buildsPart(
+        computer({ shipLaunched: true }),
+        race({ builders: 0, surplus: 50 }),
+        []
+      )
+    ).false;
   });
 });
 
