@@ -122,22 +122,14 @@ import Fortress from '@civ-clone/base-tile-improvement-fortress/Fortress';
 import GreatWall from '@civ-clone/base-wonder-great-wall/GreatWall';
 import Helicopter from '@civ-clone/base-unit-helicopter/Helicopter';
 import Ironclad from '@civ-clone/base-unit-ironclad/Ironclad';
-import {
-  Fuel,
-  Habitation,
-  LifeSupport,
-  Power,
-  Propulsion,
-  Structural,
-} from './spaceshipParts';
+import { Structural } from './spaceshipParts';
+import { partsOf, spaceRace } from './spaceRace';
 import {
   SpaceshipRegistry,
   instance as spaceshipRegistryInstance,
 } from '@civ-clone/core-spaceship/SpaceshipRegistry';
-import ApolloProgram from '@civ-clone/base-wonder-apolloprogram/ApolloProgram';
 import Part from '@civ-clone/core-spaceship/Part';
 import SpaceFlight from '@civ-clone/base-science-advance-spaceflight/SpaceFlight';
-import Spaceship from '@civ-clone/core-spaceship/Spaceship';
 import ManhattanProject from '@civ-clone/base-wonder-manhattanproject/ManhattanProject';
 import ManufacturingPlant from '@civ-clone/base-city-improvement-manufacturingplant/ManufacturingPlant';
 import MichelangelosChapel from '@civ-clone/base-wonder-michelangeloschapel/MichelangelosChapel';
@@ -429,61 +421,17 @@ export const chooseProductionState = (
         })
       );
 
-  // The space race (`spaceship_race_active`, `ai_spaceship_race_behind`, `ai.cpp:6695`): active once anyone has built the
-  //  Apollo Program or a person knows Space Flight; a computer player is behind, above Chieftain and before its own
-  //  launch, once a person's ship has launched or a person knowing Space Flight has put as much into parts as it has.
-  //  Parts are counted at their groups' costs (structurals 80, components 160, modules 320). The game's being won isn't
-  //  asked: a won game is over.
-  const people = playerRegistry
-      .entries()
-      .filter((other: Player): boolean => isHuman(other, clientRegistry)),
-    shipOf = (owner: Player): Spaceship | null =>
-      spaceshipRegistry.getActiveByPlayer(owner),
-    partsOf = (ship: Spaceship | null): Part[] =>
-      ship === null ? [] : [...ship.activeParts(), ...ship.inactiveParts()],
-    launched = (owner: Player): boolean =>
-      spaceshipRegistry
-        .getBy('player', owner)
-        .some(
-          (ship: Spaceship): boolean =>
-            ship.launched() !== false && ship.successful() !== false
-        ),
-    exists = (owner: Player): boolean =>
-      launched(owner) || partsOf(shipOf(owner)).length > 0,
-    partsCost = (owner: Player): number =>
-      partsOf(shipOf(owner)).reduce(
-        (total: number, part: Part): number =>
-          total +
-          (part instanceof Structural
-            ? 80
-            : part instanceof Propulsion || part instanceof Fuel
-            ? 160
-            : part instanceof Habitation ||
-              part instanceof LifeSupport ||
-              part instanceof Power
-            ? 320
-            : 0),
-        0
-      ),
-    raceActive =
-      wonderRegistry
-        .entries()
-        .some((wonder: Wonder): boolean => wonder instanceof ApolloProgram) ||
-      people.some((other: Player): boolean => knows(other, SpaceFlight)),
-    shipLaunched = launched(player),
-    humanLaunched = people.some(launched),
-    behind =
-      raceActive &&
-      !shipLaunched &&
-      levelOf(gameDifficultyRegistry) !== 0 &&
-      !human &&
-      (humanLaunched ||
-        people.some(
-          (other: Player): boolean =>
-            other !== player &&
-            knows(other, SpaceFlight) &&
-            partsCost(player) <= partsCost(other)
-        ));
+  const race = spaceRace({
+      clientRegistry,
+      gameDifficultyRegistry,
+      playerRegistry,
+      playerResearchRegistry,
+      spaceshipRegistry,
+      wonderRegistry,
+    }),
+    people = race.people(),
+    raceActive = race.active(),
+    behind = race.behind(player);
 
   let science = true;
 
@@ -583,12 +531,12 @@ export const chooseProductionState = (
     knowsSpaceFlight: knows(player, SpaceFlight),
     science,
     spaceRace: (raceActive ? 1 : 0) + (behind ? 1 : 0),
-    shipLaunched,
-    structurals: partsOf(shipOf(player)).filter(
+    shipLaunched: race.launched(player),
+    structurals: partsOf(race.shipOf(player)).filter(
       (part: Part): boolean => part instanceof Structural
     ).length,
-    humanShipExists: people.some(exists),
-    humanLaunched,
+    humanShipExists: people.some(race.exists),
+    humanLaunched: people.some(race.launched),
     coastal: city
       .tile()
       .getNeighbours()

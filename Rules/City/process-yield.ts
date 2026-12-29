@@ -31,6 +31,10 @@ import {
   isBuildingCapitalization,
   payOut,
 } from '@civ-clone/base-city-improvement-capitalization/lib/capitalizationRules';
+import {
+  PendingEffectRegistry,
+  instance as pendingEffectRegistryInstance,
+} from '@civ-clone/core-pending-effect';
 import { ANARCHY } from '@civ-clone/civ2-rules/data/governments';
 import City from '@civ-clone/core-city/City';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
@@ -41,8 +45,18 @@ import Criterion from '@civ-clone/core-rule/Criterion';
 import Description from '@civ-clone/core-rule/Description';
 import Effect from '@civ-clone/core-rule/Effect';
 import ProcessYield from '@civ-clone/core-city/Rules/ProcessYield';
+import { takeCapturedDisorder } from '../../lib/capturedDisorder';
 import { UnitSupportProduction } from '../../Yields';
 import Yield from '@civ-clone/core-yield/Yield';
+
+/** `cityBuild` as `buildWithProduction` takes it, with the turn's production left out. */
+const addingNothing = (cityBuild: CityBuild): CityBuildRegistry =>
+  ({
+    getByCity: () => ({
+      add: (): void => {},
+      check: () => cityBuild.check(),
+    }),
+  } as unknown as CityBuildRegistry);
 
 export const getRules: (
   cityBuildRegistry?: CityBuildRegistry,
@@ -50,14 +64,16 @@ export const getRules: (
   unitRegistry?: UnitRegistry,
   ruleRegistry?: RuleRegistry,
   playerTreasuryRegistry?: PlayerTreasuryRegistry,
-  playerGovernmentRegistry?: PlayerGovernmentRegistry
+  playerGovernmentRegistry?: PlayerGovernmentRegistry,
+  pendingEffectRegistry?: PendingEffectRegistry
 ) => ProcessYield[] = (
   cityBuildRegistry: CityBuildRegistry = cityBuildRegistryInstance,
   cityGrowthRegistry: CityGrowthRegistry = cityGrowthRegistryInstance,
   unitRegistry: UnitRegistry = unitRegistryInstance,
   ruleRegistry: RuleRegistry = ruleRegistryInstance,
   playerTreasuryRegistry: PlayerTreasuryRegistry = playerTreasuryRegistryInstance,
-  playerGovernmentRegistry: PlayerGovernmentRegistry = playerGovernmentRegistryInstance
+  playerGovernmentRegistry: PlayerGovernmentRegistry = playerGovernmentRegistryInstance,
+  pendingEffectRegistry: PendingEffectRegistry = pendingEffectRegistryInstance
 ): ProcessYield[] => [
   new ProcessYield(
     'civ2-city:city/process-yield/food',
@@ -86,7 +102,10 @@ export const getRules: (
     //  disorder and Anarchy (`city_process_disorder`). The build is still checked, so its `Hold` and queue rules run.
     new Effect(
       (cityYield: Production, city: City, cityYields: Yield[]): void => {
-        const cityBuild = cityBuildRegistry.getByCity(city);
+        const cityBuild = cityBuildRegistry.getByCity(city),
+          // A city its captor took in disorder makes nothing the first turn, however its citizens feel by then. What
+          //  Capitalization pays goes by how they feel, as in the original.
+          takenInDisorder = takeCapturedDisorder(city, pendingEffectRegistry);
 
         if (!isBuildingCapitalization(cityBuild)) {
           buildWithProduction(
@@ -94,7 +113,7 @@ export const getRules: (
             city,
             cityYields,
             UnitSupportProduction,
-            cityBuildRegistry,
+            takenInDisorder ? addingNothing(cityBuild) : cityBuildRegistry,
             ruleRegistry
           );
 
