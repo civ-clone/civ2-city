@@ -42,6 +42,9 @@ effective @COSMIC values; the tables by government are civ2-government's, and th
 - **Terms for players to compare** (`Rules/Government/terms`): the tile penalty, the trade bonus and trade corruption
   of each government, for a city that isn't celebrating, as base-government-terms' `GovernmentTerms`, for a computer
   player choosing its government. No rule here asks them.
+- **How computer players settle** (`Rules/Player/settling`, `lib/settling`): answers to base-strategy-ai's `CitySite`,
+  `TerrainWorkersWanted` and `SettlersFirst`. A site's worth is its fertility (civ2-world), and it should be 15 less that
+  from the nearest city; a land mass is crowded once its fertile tiles are too few for its cities.
 - **Shield waste** (`lib/corruption`'s `shieldWaste`, the `Waste` yield, a negative `Production`): the same formula on
   the shields less their support (after the Factory's and plants' bonuses), the distance counting at most 16, halved by
   the Palace or a Courthouse, times (3 − link) / 3, over (government ÷ 2) + 1, each rounded down. None for the

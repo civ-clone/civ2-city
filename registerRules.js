@@ -41,6 +41,7 @@ const yield_1 = require("./Rules/City/yield");
 const income_1 = require("./Rules/Treasury/income");
 const terms_1 = require("./Rules/Government/terms");
 const action_1 = require("./Rules/Player/action");
+const settling_1 = require("./Rules/Player/settling");
 const turn_end_1 = require("./Rules/Player/turn-end");
 const turn_start_1 = require("./Rules/Player/turn-start");
 const multiplier_1 = require("./Rules/Research/multiplier");
@@ -176,6 +177,20 @@ const register = (game) => {
     }), ...(0, moved_1.default)(game.rules, game.workedTiles), ...(0, unsupported_1.default)());
     // For players to compare governments by: asked by nothing here.
     game.rules.register(...(0, terms_1.default)());
+    // For the computer players to settle by: asked by nothing here.
+    game.rules.register(...(0, settling_1.default)({
+        allied: (0, allied_1.default)(game.interactions),
+        cityBuildRegistry: game.cityBuilds,
+        cityRegistry: game.cities,
+        landMassRegistry: game.landMasses,
+        playerGovernmentRegistry: game.playerGovernments,
+        playerResearchRegistry: game.playerResearch,
+        ruleRegistry: game.rules,
+        terrainFeatureRegistry: game.terrainFeatures,
+        traitRegistry: game.traits,
+        turn: game.turn,
+        unitRegistry: game.units,
+    }));
 };
 exports.register = register;
 // The plugin loader imports each package for this side effect. Until it passes a `Game` of its own, dropping it would

@@ -38,6 +38,7 @@ import cityYield from './Rules/City/yield';
 import treasuryIncome from './Rules/Treasury/income';
 import governmentTerms from './Rules/Government/terms';
 import playerAction from './Rules/Player/action';
+import playerSettling from './Rules/Player/settling';
 import playerTurnEnd from './Rules/Player/turn-end';
 import playerTurnStart from './Rules/Player/turn-start';
 import researchMultiplier from './Rules/Research/multiplier';
@@ -290,6 +291,23 @@ export const register = (game: Game): void => {
 
   // For players to compare governments by: asked by nothing here.
   game.rules.register(...governmentTerms());
+
+  // For the computer players to settle by: asked by nothing here.
+  game.rules.register(
+    ...playerSettling({
+      allied: alliedBy(game.interactions),
+      cityBuildRegistry: game.cityBuilds,
+      cityRegistry: game.cities,
+      landMassRegistry: game.landMasses,
+      playerGovernmentRegistry: game.playerGovernments,
+      playerResearchRegistry: game.playerResearch,
+      ruleRegistry: game.rules,
+      terrainFeatureRegistry: game.terrainFeatures,
+      traitRegistry: game.traits,
+      turn: game.turn,
+      unitRegistry: game.units,
+    })
+  );
 };
 
 // The plugin loader imports each package for this side effect. Until it passes a `Game` of its own, dropping it would
