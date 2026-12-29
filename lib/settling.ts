@@ -53,6 +53,7 @@ import fatCross from '@civ-clone/base-city-tiles-fat-cross/lib/fatCross';
 import { fertility } from '@civ-clone/civ2-world/lib/fertility';
 import governmentOf from './government';
 import { hasTrait } from '@civ-clone/core-unit/traits';
+import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
 import { roundedPlayerPlace } from '@civ-clone/base-leader-personality/lib/playerPlace';
 
 // Where Civilization II's computer players found their cities, how many of their Settlers work the land instead, and
@@ -314,7 +315,8 @@ export class Settling {
    * Whether `landMass` is crowded for `player` (`ai_assess_continent_policy`, policy 4), worked out once a turn: once it
    *  knows Map Making, when there are fewer fertile tiles than 6 (7 on a large map, and as many more as its leader's
    *  `expand` + 1 where it's alone there) for every city, or fewer tiles than twice the units. The original counts the
-   *  player's own cities and units twice, once among everyone's, and an ally's too.
+   *  player's own cities and units twice, once among everyone's, and an ally's too, and no
+   *  barbarian's.
    */
   isCrowded(player: Player, landMass: LandMass): boolean {
     const turn = this._turn.value(),
@@ -407,7 +409,9 @@ export class Settling {
       cities = this._cityRegistry
         .entries()
         .filter(
-          (city: City): boolean => this.landMass(city.tile()) === landMass
+          (city: City): boolean =>
+            !isBarbarian(city.player()) &&
+            this.landMass(city.tile()) === landMass
         )
         .reduce((total, city) => total + share(city.player()), 0),
       units = this._unitRegistry
@@ -415,6 +419,7 @@ export class Settling {
         .filter(
           (unit: Unit): boolean =>
             !unit.destroyed() &&
+            !isBarbarian(unit.player()) &&
             unit.attack().value() > 0 &&
             this.landMass(unit.tile()) === landMass
         )

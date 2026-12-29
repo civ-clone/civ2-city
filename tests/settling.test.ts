@@ -1,4 +1,5 @@
 import { Despotism, Monarchy, Republic } from '../Governments';
+import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import City from '@civ-clone/core-city/City';
 import CityRegistry from '@civ-clone/core-city/CityRegistry';
 import Civilization from '@civ-clone/core-civilization/Civilization';
@@ -252,6 +253,21 @@ describe('how computer players settle', (): void => {
       expect(
         later.settling.isCrowded(later.player, later.landMassOf(1, 15))
       ).equal(true);
+    });
+
+    it('should count no barbarians', async (): Promise<void> => {
+      const { city, landMassOf, player, rival, settling, unit } = await setUp({
+        mapMaking: true,
+      });
+
+      rival.setCivilization(new Barbarian());
+      city(1, 15);
+
+      for (let i = 0; i < 20; i++) {
+        unit(2, 16, { attack: 1, owner: rival });
+      }
+
+      expect(settling.isCrowded(player, landMassOf(1, 15))).equal(false);
     });
 
     it('should judge land once a turn', async (): Promise<void> => {

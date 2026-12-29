@@ -106,7 +106,8 @@ export declare class Settling {
    * Whether `landMass` is crowded for `player` (`ai_assess_continent_policy`, policy 4), worked out once a turn: once it
    *  knows Map Making, when there are fewer fertile tiles than 6 (7 on a large map, and as many more as its leader's
    *  `expand` + 1 where it's alone there) for every city, or fewer tiles than twice the units. The original counts the
-   *  player's own cities and units twice, once among everyone's, and an ally's too.
+   *  player's own cities and units twice, once among everyone's, and an ally's too, and no
+   *  barbarian's.
    */
   isCrowded(player: Player, landMass: LandMass): boolean;
   /** The tile's fertility as the map was made (civ2-world), 0 or 8 to 15. */
