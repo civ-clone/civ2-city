@@ -38,18 +38,21 @@ import InciteRevolt from '@civ-clone/base-unit-action-incite-revolt/InciteRevolt
 import Player from '@civ-clone/core-player/Player';
 import {
   CaptureDependencies,
+  capturedBuildPriority,
   captureRules,
   withCaptureDefaults,
 } from '../../lib/captureAftermath';
 import { KEEP_CAPTURED_BUILD_RULE } from '../../RuleIds';
+import Priority from '@civ-clone/core-rule/Priority';
 import { founderOf } from '../../lib/founder';
-import { keepCapturedBuild } from '@civ-clone/base-city-lifecycle/lib/captured';
+import settleCapturedBuild from '../../lib/capturedBuild';
 import { reassignWorkers } from '@civ-clone/base-city-lifecycle/lib/assignWorkers';
 
 // What happens to a city that changes hands, as Civilization II has it (OpenCiv2 `src/auto/city.cpp`
-//  `city_capture_aftermath`, richardpenman/civ2@49f26ec): its shield box is emptied, Auto is turned off, it keeps what
-//  it was building, and it loses a citizen. Plunder, the units it supported and Partisans are in `captured-aftermath`;
-//  lost improvements and the Palace are civ2-city-improvement's, the stolen advance civ2-science's.
+//  `city_capture_aftermath`, richardpenman/civ2@49f26ec): its shield box is emptied, Auto is turned off, it loses a
+//  citizen, and what it was building is settled for its new owner (`lib/capturedBuild`). Plunder, the units it supported
+//  and Partisans are in `captured-aftermath`; lost improvements and the Palace are civ2-city-improvement's, the stolen
+//  advance civ2-science's.
 export const getRules: (
   unitRegistry?: UnitRegistry,
   cityGrowthRegistry?: CityGrowthRegistry,
@@ -83,11 +86,16 @@ export const getRules: (
       cityBuildRegistry.getByCity(capturedCity).setAuto(false)
     )
   ),
-  // Whoever takes it, the item stays, at the new owner's price.
   new Captured(
     KEEP_CAPTURED_BUILD_RULE,
+    new Priority(capturedBuildPriority),
     new Effect((capturedCity: City): void =>
-      keepCapturedBuild(cityBuildRegistry.getByCity(capturedCity))
+      settleCapturedBuild(
+        capturedCity,
+        cityBuildRegistry.getByCity(capturedCity),
+        unitRegistry,
+        withCaptureDefaults(capture)
+      )
     )
   ),
   // A city conquered from another than its founder (as Civ2 counts it: `lib/founder`) loses a citizen, so one of size 1 is destroyed; one taken by a

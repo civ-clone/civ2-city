@@ -178,6 +178,11 @@ export const waitBeforePlunder = (
     pending,
   ]);
 };
+/**
+ * What a captured city builds is settled once the city has lost what it loses and its captor has what it steals, both
+ *  of which decide what it can build, and before the Partisans (`city_capture_aftermath_rehome_units`).
+ */
+export const capturedBuildPriority = 2550;
 export const partisansPriority = 2600;
 
 /**

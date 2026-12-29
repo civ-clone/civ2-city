@@ -68,6 +68,11 @@ export declare const waitBeforePlunder: (
   city: City,
   pending: Promise<unknown>
 ) => void;
+/**
+ * What a captured city builds is settled once the city has lost what it loses and its captor has what it steals, both
+ *  of which decide what it can build, and before the Partisans (`city_capture_aftermath_rehome_units`).
+ */
+export declare const capturedBuildPriority = 2550;
 export declare const partisansPriority = 2600;
 /**
  * The power ranks the Partisans' count reads are taken before every other rule of a capture, a civil war's included
