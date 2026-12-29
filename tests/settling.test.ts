@@ -17,6 +17,7 @@ import Trait from '@civ-clone/core-civilization/Trait';
 import TraitRegistry from '@civ-clone/core-civilization/TraitRegistry';
 import Unit from '@civ-clone/core-unit/Unit';
 import { citySiteWorth } from '@civ-clone/base-strategy-ai/Rules/CitySite';
+import { diagonalDistance } from '../lib/capitalLink';
 import { expect } from 'chai';
 import getRules from '../Rules/Player/settling';
 import { governedBy, instanceOf } from './lib/stubs';
@@ -296,6 +297,11 @@ describe('how computer players settle', (): void => {
           .filter((tile) => tile.isLand())
           .forEach((tile) => {
             const site = settling.site(player, tile);
+
+            // Each is worth 10 at most, so an uncrowded one is 5 or more away.
+            if (site !== null && !site.crowded) {
+              expect(diagonalDistance(tile, from)).at.least(5);
+            }
 
             if (tile.distanceFrom(from) < 2.5) {
               expect(site).equal(null);
