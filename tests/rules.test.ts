@@ -1,5 +1,12 @@
 import { atLevel, instanceOf, playedBy, sized } from './lib/stubs';
 import { Game } from '@civ-clone/core-game';
+import Client from '@civ-clone/core-client/Client';
+import Gold from '@civ-clone/base-city-yield-gold/Gold';
+import Player from '@civ-clone/core-player/Player';
+import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
+import { makeCityState } from '@civ-clone/base-city-state/cityStateOf';
+import { productionFunding } from '@civ-clone/base-strategy-ai/Rules/ProductionFunding';
+import { scienceRateWanted } from '@civ-clone/base-strategy-ai/Rules/ScienceRateWanted';
 import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
 import CityGrowthRegistry from '@civ-clone/core-city-growth/CityGrowthRegistry';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
@@ -138,6 +145,34 @@ describe('register', (): void => {
       'TaxCollector',
       'Scientist',
     ]);
+  });
+
+  it("sets a computer player's science rate and pays into its builds, not a person's or a city state's", (): void => {
+    const game = new Game(),
+      [computer, person, cityState] = new Array(3)
+        .fill(null)
+        .map(() => new Player(game.rules)),
+      state = { luxuries: 0, gold: 0, scienceBias: 0, turn: 1 },
+      funded = (player: Player) =>
+        productionFunding(
+          game.rules,
+          { player: () => player } as unknown as City,
+          {
+            value: () => 0,
+            yield: () => Gold,
+          } as unknown as PlayerTreasury
+        ) !== null;
+
+    register(game);
+    game.players.register(computer, person, cityState);
+    game.clients.register(instanceOf(Client, { player: () => person }));
+    makeCityState(game, cityState);
+    game.cityBuilds.getByCity = () => ({ building: () => null } as any);
+
+    expect(scienceRateWanted(game.rules, computer, state)).equal(6);
+    expect(scienceRateWanted(game.rules, person, state)).equal(null);
+    expect(scienceRateWanted(game.rules, cityState, state)).equal(null);
+    expect([computer, person, cityState].map(funded)).eql([true, false, false]);
   });
 
   // library-diplomacy's declarations (`Vendetta`) are civ2-diplomacy's own, which the incite rules call.

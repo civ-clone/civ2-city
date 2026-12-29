@@ -1,6 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.register = void 0;
+const cityStateOf_1 = require("@civ-clone/base-city-state/cityStateOf");
+const treatyLevel_1 = require("@civ-clone/base-diplomacy/lib/treatyLevel");
 const core_game_1 = require("@civ-clone/core-game");
 const auto_build_1 = require("./Rules/City/auto-build");
 const build_priority_1 = require("./Rules/City/build-priority");
@@ -35,12 +37,14 @@ const capitalLink_1 = require("./lib/capitalLink");
 const cityGoods_1 = require("./lib/cityGoods");
 const allied_1 = require("./lib/allied");
 const incited_1 = require("./Rules/City/incited");
+const isHuman_1 = require("@civ-clone/civ2-difficulty/isHuman");
 const dependenciesOf_1 = require("@civ-clone/civ2-diplomacy/lib/dependenciesOf");
 const trade_route_established_1 = require("./Rules/Unit/trade-route-established");
 const yield_1 = require("./Rules/City/yield");
 const income_1 = require("./Rules/Treasury/income");
 const terms_1 = require("./Rules/Government/terms");
 const action_1 = require("./Rules/Player/action");
+const production_1 = require("./Rules/Player/production");
 const settling_1 = require("./Rules/Player/settling");
 const turn_end_1 = require("./Rules/Player/turn-end");
 const turn_start_1 = require("./Rules/Player/turn-start");
@@ -177,9 +181,29 @@ const register = (game) => {
     }), ...(0, moved_1.default)(game.rules, game.workedTiles), ...(0, unsupported_1.default)());
     // For players to compare governments by: asked by nothing here.
     game.rules.register(...(0, terms_1.default)());
+    // For the computer players to get their builds done by: asked by nothing here.
+    game.rules.register(...(0, production_1.default)({
+        cityBuildRegistry: game.cityBuilds,
+        cityGrowthRegistry: game.cityGrowth,
+        cityRegistry: game.cities,
+        clientRegistry: game.clients,
+        gameDifficultyRegistry: game.difficulty,
+        isCityState: (player) => (0, cityStateOf_1.isCityState)(game, player),
+        pendingEffectRegistry: game.pendingEffects,
+        playerRegistry: game.players,
+        playerResearchRegistry: game.playerResearch,
+        spaceshipRegistry: game.spaceships,
+        unitRegistry: game.units,
+        wonderRegistry: game.wonders,
+        playerTreasuryRegistry: game.playerTreasuries,
+        turn: game.turn,
+    }));
     // For the computer players to settle by: asked by nothing here.
     game.rules.register(...(0, settling_1.default)({
         allied: (0, allied_1.default)(game.interactions),
+        atWar: (player, other) => (0, treatyLevel_1.treatyLevel)({ interactionRegistry: game.interactions }, player, other) === treatyLevel_1.TreatyLevel.War,
+        // Automate leaves a person's rates to the shared AI, as a city state's are.
+        setsScience: (player) => !(0, isHuman_1.default)(player, game.clients) && !(0, cityStateOf_1.isCityState)(game, player),
         cityBuildRegistry: game.cityBuilds,
         cityRegistry: game.cities,
         landMassRegistry: game.landMasses,

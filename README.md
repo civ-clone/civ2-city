@@ -45,6 +45,18 @@ effective @COSMIC values; the tables by government are civ2-government's, and th
 - **How computer players settle** (`Rules/Player/settling`, `lib/settling`): answers to base-strategy-ai's `CitySite`,
   `TerrainWorkersWanted` and `SettlersFirst`. A site's worth is its fertility (civ2-world), and it should be 15 less that
   from the nearest city; a land mass is crowded once its fertile tiles are too few for its cities.
+- **What computer players put into science** (`Rules/Player/settling`, `lib/scienceRate`): base-strategy-ai's
+  `ScienceRateWanted`, `civ_turn`'s own: half of what the luxuries leave and the leader's lean, more when it's rich,
+  more with no land left to fill or fight for, and none once it knows all its spaceship needs. Not asked for a person
+  under Automate or a city state, whose rates stay the shared AI's. What land is left to fight for is told more simply
+  than the original tells it (`Settling#needsExpansion`).
+- **What computer players pay into builds** (`Rules/Player/production`, `lib/computerProduction`): base-strategy-ai's
+  `ProductionFunding`, `city_process_production_ai_buy`: each turn a share of the gold it holds goes into each city's
+  build, a shield for each gold less a little back: an 8th in disorder, for a unit in a city with none, or for a Palace;
+  a 64th to a 256th for a Wonder; a 128th for a ship's part once a person has a ship; and a 512th more once it holds
+  over 2,000. Shields the build has no need of come back as gold. People and city states are left
+  out. Not here: the 64th for a unit that suits its plan for the land, the 8th for a unit in a city that has just lost
+  a defender, and either such city choosing its production again first.
 - **Shield waste** (`lib/corruption`'s `shieldWaste`, the `Waste` yield, a negative `Production`): the same formula on
   the shields less their support (after the Factory's and plants' bonuses), the distance counting at most 16, halved by
   the Palace or a Courthouse, times (3 − link) / 3, over (government ÷ 2) + 1, each rounded down. None for the

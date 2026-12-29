@@ -36,6 +36,13 @@ export interface SettlingDependencies {
   unitRegistry?: UnitRegistry;
   /** Whether two players are allied, whose cities and units the original counts twice. No one is unless given. */
   allied?: (player: Player, other: Player) => boolean;
+  /** Whether two players are at war. No one is unless given. */
+  atWar?: (player: Player, other: Player) => boolean;
+  /**
+   * Whether the original would set a player's science rate itself, as it does its computer players' and never a person's.
+   *  Everyone's unless given.
+   */
+  setsScience?: (player: Player) => boolean;
 }
 /** The leader's `expand`: 1 Expansionist, −1 Perfectionist, 0 otherwise. */
 export declare const expandOf: (
@@ -44,15 +51,14 @@ export declare const expandOf: (
 ) => number;
 /**
  * How Civilization II's computer players settle, for one game. A tile's fertility, what's near it and its land mass are
- *  worked out once, until `invalidate()`, which civ2-city's `TerrainChanged` rule calls: the original works fertility
- *  out as the map is made and keeps it, but it isn't saved here, so a game loaded has to come to the same.
+ *  worked out once, until `invalidate()`, which civ2-city's `TerrainChanged` rule calls: nothing of it is saved, so a game
+ *  loaded has to come to the same.
  */
 export declare class Settling {
   private _allied;
+  private _atWar;
   private _cityBuildRegistry;
   private _cityRegistry;
-  private _crowded;
-  private _crowdedTurn;
   private _fertile;
   private _fertility;
   private _landMasses;
@@ -61,6 +67,8 @@ export declare class Settling {
   private _playerGovernmentRegistry;
   private _playerResearchRegistry;
   private _ruleRegistry;
+  private _standings;
+  private _standingsTurn;
   private _terrainFeatureRegistry;
   private _traitRegistry;
   private _turn;
@@ -77,6 +85,7 @@ export declare class Settling {
     turn,
     unitRegistry,
     allied,
+    atWar,
   }?: SettlingDependencies);
   /** Forget what the terrain decides, after a tile's changes. */
   invalidate(): void;
@@ -85,8 +94,9 @@ export declare class Settling {
    *  no less than 15 less the distance to the nearest city, or where the player has no city on the land mass. A tile a
    *  city works is never one.
    *
-   * The original's Settlers stand five turns on the best tile round them that isn't far enough from a city and then
-   *  found a city there all the same (`aux_timer`). Such a tile is a `crowded` site here, while its land mass isn't full.
+   * The original's Settlers go to the best tile round them, and where it isn't far enough from a city they found one
+   *  there all the same once `aux_timer`, which counts the turns they've found nothing better to do, is up to 5. Such a
+   *  tile is a `crowded` site here, while its land mass isn't full.
    */
   site(player: Player, tile: Tile): CitySiteWorth | null;
   /**
@@ -100,6 +110,9 @@ export declare class Settling {
    *  its land mass isn't crowded, has none of the player's Settlers on it nor being built there, and has fewer than 4 of
    *  the player's cities, 5 for a leader who expands and 3 for a perfectionist. A `continent_policy` of 1 (it has to
    *  defend itself there), which would make it one or two fewer, isn't worked out: it's always taken for 5.
+   *
+   * Settlers of no city, as those that begin the game, aren't counted: the original means to leave them out, but asks
+   *  whether they're Settlers of a unit type past the last (`unit_types[0x3e]`), so what it does isn't certain.
    */
   settlersFirst(city: City): boolean;
   /**
@@ -110,10 +123,30 @@ export declare class Settling {
    *  barbarian's.
    */
   isCrowded(player: Player, landMass: LandMass): boolean;
-  /** The tile's fertility as the map was made (civ2-world), 0 or 8 to 15. */
+  /**
+   * Whether the player has land left to fill or fight for (`civ_turn`'s `needs_expansion`, `src/auto/civ.cpp`): a land
+   *  mass with a city of its own that isn't crowded and has others on it but allies, or that has an enemy's units on it
+   *  or a barbarian city.
+   *
+   * Simpler than the original (`ai_assess_continent_rivals`). It leaves out another there with no units, or with neither a
+   *  city nor more than a quarter of the player's attack, where any city or armed unit counts here (`standing`). It also
+   *  counts one it means to attack as an enemy, and a person it has a treaty with whose attack there is more than its forces.
+   */
+  needsExpansion(player: Player): boolean;
+  /**
+   * Whether `player` has nothing left to learn for its spaceship, and puts nothing into science from then on
+   *  (`civ_turn`, `src/auto/civ.cpp`): each kind of part's advance, and Laser and Fusion Power.
+   */
+  hasLearntForShip(player: Player): boolean;
+  private knows;
+  private standing;
+  /**
+   * The tile's fertility, 0 or 8 to 15 (civ2-world), as its terrain is now. The original works it out once, as the map is
+   *  made (`mapgen_calc_fertility`), and keeps it whatever becomes of the terrain.
+   */
   fertility(tile: Tile): number;
   private landMass;
   private nearby;
-  private workOutCrowded;
+  private workOutStanding;
 }
 export default Settling;
