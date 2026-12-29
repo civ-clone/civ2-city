@@ -216,7 +216,12 @@ const sum = (yields: Yield[], include: (cityYield: Yield) => boolean): number =>
       0
     );
 
-/** The leader's `attack`: 1 Aggressive, −1 Friendly (rational), 0 otherwise (as civ2-diplomacy reads it). */
+/**
+ * The leader's `attack`: 1 Aggressive, −1 Friendly (rational), 0 otherwise (as civ2-diplomacy reads it). A player who
+ *  stands between two of them counts as the nearer, here and for `civilizeOf` (civ-clone/web-renderer#2454):
+ *  `chooseProduction` is the original's whole-number arithmetic (divisions that drop the remainder, shifts, tests
+ *  against 0), which a place between would be cut off by, not blended.
+ */
 export const attackOf = (
   player: Player,
   traitRegistry: TraitRegistry = traitRegistryInstance
