@@ -27,6 +27,10 @@ import isHuman from '@civ-clone/civ2-difficulty/isHuman';
  *   defensive unit's replacement comes with the advance that ends it).
  *
  * The previous owner's queue goes in every case.
+ *
+ * A person is asked which advance to take for the city (`pending`, civ2-science's `takingAdvance`), which the original
+ *  waits for, as it can decide what they can build: so theirs is settled once they've answered, unless by then they've
+ *  chosen another item or lost the city.
  */
 export const settleCapturedBuild = (
   city: City,
@@ -35,7 +39,8 @@ export const settleCapturedBuild = (
   {
     clientRegistry,
     ruleRegistry,
-  }: Pick<Required<CaptureDependencies>, 'clientRegistry' | 'ruleRegistry'>
+  }: Pick<Required<CaptureDependencies>, 'clientRegistry' | 'ruleRegistry'>,
+  pending: Promise<unknown> | null = null
 ): void => {
   if (city.destroyed()) {
     return;
@@ -62,6 +67,23 @@ export const settleCapturedBuild = (
   }
 
   const item = cityBuild.building()?.item() ?? null;
+
+  if (item !== null && pending !== null) {
+    const settle = (): void => {
+      if (city.player() === captor && cityBuild.building()?.item() === item) {
+        settleCapturedBuild(city, cityBuild, unitRegistry, {
+          clientRegistry,
+          ruleRegistry,
+        });
+      }
+    };
+
+    // The price is theirs from now on.
+    keepCapturedBuild(cityBuild);
+    pending.then(settle, settle);
+
+    return;
+  }
 
   if (item === null || cityBuild.getAvailable(item)) {
     keepCapturedBuild(cityBuild);

@@ -46,6 +46,7 @@ import { KEEP_CAPTURED_BUILD_RULE } from '../../RuleIds';
 import Priority from '@civ-clone/core-rule/Priority';
 import { founderOf } from '../../lib/founder';
 import settleCapturedBuild from '../../lib/capturedBuild';
+import { takingAdvance } from '@civ-clone/civ2-science/lib/takingAdvance';
 import { reassignWorkers } from '@civ-clone/base-city-lifecycle/lib/assignWorkers';
 
 // What happens to a city that changes hands, as Civilization II has it (OpenCiv2 `src/auto/city.cpp`
@@ -94,7 +95,8 @@ export const getRules: (
         capturedCity,
         cityBuildRegistry.getByCity(capturedCity),
         unitRegistry,
-        withCaptureDefaults(capture)
+        withCaptureDefaults(capture),
+        takingAdvance(capturedCity)
       )
     )
   ),

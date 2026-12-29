@@ -15,6 +15,10 @@ import { UnitRegistry } from '@civ-clone/core-unit/UnitRegistry';
  *   defensive unit's replacement comes with the advance that ends it).
  *
  * The previous owner's queue goes in every case.
+ *
+ * A person is asked which advance to take for the city (`pending`, civ2-science's `takingAdvance`), which the original
+ *  waits for, as it can decide what they can build: so theirs is settled once they've answered, unless by then they've
+ *  chosen another item or lost the city.
  */
 export declare const settleCapturedBuild: (
   city: City,
@@ -23,6 +27,7 @@ export declare const settleCapturedBuild: (
   {
     clientRegistry,
     ruleRegistry,
-  }: Pick<Required<CaptureDependencies>, 'clientRegistry' | 'ruleRegistry'>
+  }: Pick<Required<CaptureDependencies>, 'clientRegistry' | 'ruleRegistry'>,
+  pending?: Promise<unknown> | null
 ) => void;
 export default settleCapturedBuild;

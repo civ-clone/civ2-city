@@ -1,5 +1,6 @@
 import { AttackRole, DefendRole } from '@civ-clone/base-unit-role/Roles';
 import { Build, IBuildCriterion } from '@civ-clone/core-city-build/Rules/Build';
+import Advance from '@civ-clone/core-science/Advance';
 import AvailableCityBuildItemsRegistry from '@civ-clone/core-city-build/AvailableCityBuildItemsRegistry';
 import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import Captured from '@civ-clone/core-city/Rules/Captured';
@@ -8,6 +9,7 @@ import CityBuild from '@civ-clone/core-city-build/CityBuild';
 import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Effect from '@civ-clone/core-rule/Effect';
+import Gunpowder from '@civ-clone/base-science-advance-gunpowder/Gunpowder';
 import { KEEP_CAPTURED_BUILD_RULE } from '../RuleIds';
 import Low from '@civ-clone/core-rule/Priorities/Low';
 import Priority from '@civ-clone/core-rule/Priority';
@@ -17,6 +19,7 @@ import captured from '../Rules/City/captured';
 import { expect } from 'chai';
 import goodsGame from './lib/goodsGame';
 import { playedBy } from './lib/stubs';
+import stealAdvance from '@civ-clone/civ2-science/Rules/City/captured';
 import settleCapturedBuild from '../lib/capturedBuild';
 import { unitRole } from '@civ-clone/base-unit-role/Rules/UnitRoles';
 
@@ -64,12 +67,18 @@ describe('what a captured city builds', (): void => {
       items,
       loser,
       building: () => (cityBuild.building()?.item() ?? null) as unknown,
-      settle: () => {
+      settle: (pending: Promise<unknown> | null = null) => {
         (city as any)._player = captor;
-        settleCapturedBuild(city, cityBuild, game.units, {
-          clientRegistry: human ? playedBy(captor) : playedBy(),
-          ruleRegistry,
-        });
+        settleCapturedBuild(
+          city,
+          cityBuild,
+          game.units,
+          {
+            clientRegistry: human ? playedBy(captor) : playedBy(),
+            ruleRegistry,
+          },
+          pending
+        );
       },
     };
   };
@@ -157,6 +166,83 @@ describe('what a captured city builds', (): void => {
     settle();
 
     expect(building()).equal(Temple);
+  });
+
+  it('waits for civ2-science’s own choice of an advance', async (): Promise<void> => {
+    const { building, captor, city, cityBuild, allowed, game } = await setUp(),
+      ruleRegistry = new RuleRegistry(),
+      loser = city.player(),
+      Taken = Gunpowder as unknown as typeof Advance;
+
+    game.playerResearch.getByPlayer(loser).addAdvance(Taken);
+    ruleRegistry.register(
+      ...stealAdvance(game.playerResearch, () => 0, {
+        getByPlayer: () => ({
+          chooseFromList: async () => {
+            allowed.add(Temple);
+
+            return Taken;
+          },
+        }),
+      } as any),
+      ...captured(
+        game.units,
+        game.cityGrowth,
+        { getByCity: () => cityBuild } as any,
+        game.engine,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { clientRegistry: playedBy(captor), ruleRegistry }
+      ).filter((rule) => rule.id() === KEEP_CAPTURED_BUILD_RULE)
+    );
+    cityBuild.build(Temple as any);
+    allowed.delete(Temple);
+    (city as any)._player = captor;
+    ruleRegistry.process(Captured, city, captor, loser, null);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(game.playerResearch.getByPlayer(captor).completed(Taken)).true;
+    expect(building()).equal(Temple);
+  });
+
+  it('waits for a person to choose the advance they take, which may let them build the item', async (): Promise<void> => {
+    const { allowed, building, cityBuild, settle } = await setUp();
+
+    let choose = (): void => {};
+
+    const chosen = new Promise<void>((resolve) => (choose = resolve));
+
+    cityBuild.build(Temple as any);
+    cityBuild.enqueue(Legion as any);
+    allowed.delete(Temple);
+    settle(chosen);
+    expect(building()).equal(Temple);
+    expect(cityBuild.queued()).eql([]);
+
+    allowed.add(Temple);
+    choose();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(building()).equal(Temple);
+  });
+
+  it('goes on to a defensive unit once they have chosen one that doesn’t, unless they have chosen a build by then', async (): Promise<void> => {
+    const one = await setUp(),
+      two = await setUp();
+
+    [one, two].forEach(({ allowed, cityBuild, settle }) => {
+      cityBuild.build(Temple as any);
+      allowed.delete(Temple);
+      settle(Promise.resolve());
+    });
+    two.cityBuild.build(Legion as any);
+    two.cityBuild.enqueue(Phalanx as any);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(one.building()).equal(Pikemen);
+    expect(two.building()).equal(Legion);
+    expect(two.cityBuild.queued()).eql([Phalanx]);
   });
 
   it('is settled once the captor has what it steals and the city has lost what it loses', async (): Promise<void> => {
