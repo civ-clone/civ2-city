@@ -44,8 +44,20 @@ export interface SettlingDependencies {
    */
   setsScience?: (player: Player) => boolean;
 }
-/** The leader's `expand`: 1 Expansionist, −1 Perfectionist, 0 otherwise. */
+/**
+ * The leader's `expand`: 1 Expansionist, −1 Perfectionist, 0 otherwise. A player who stands between two of them counts
+ *  as the nearer: this is for the original's whole numbers (so many cities, so many Settlers), where a place between
+ *  would only move the step from half way to the first notch off the middle.
+ */
 export declare const expandOf: (
+  player: Player,
+  traitRegistry?: TraitRegistry
+) => number;
+/**
+ * The same as the player stands, anywhere from −1 to 1 (civ-clone/web-renderer#2454): for what is only weighed
+ *  against something that isn't a whole number of cities, as how many fertile tiles a city needs.
+ */
+export declare const exactExpandOf: (
   player: Player,
   traitRegistry?: TraitRegistry
 ) => number;

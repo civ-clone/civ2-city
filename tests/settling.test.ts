@@ -11,6 +11,9 @@ import Perfectionist from '@civ-clone/base-leader-trait-development/Development/
 import Player from '@civ-clone/core-player/Player';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import { Settling } from '../lib/settling';
+import { DevelopmentScale } from '@civ-clone/core-civilization/LeaderScale';
+import { personalities } from '@civ-clone/base-leader-personality/Personality';
+import defaultGame from '@civ-clone/core-game/defaultGame';
 import TerrainChanged from '@civ-clone/core-world/Rules/TerrainChanged';
 import Tile from '@civ-clone/core-world/Tile';
 import Trait from '@civ-clone/core-civilization/Trait';
@@ -219,6 +222,30 @@ describe('how computer players settle', (): void => {
       city(20, 6, rival);
 
       expect(site(24, 6)!.crowded).equal(false);
+    });
+
+    it('should need tiles for each city by where the player stands between two attitudes (civ-clone/web-renderer#2454)', async (): Promise<void> => {
+      const { city, fertile, landMassOf, player, settling } = await setUp({
+          mapMaking: true,
+        }),
+        registry = defaultGame.extension(personalities),
+        personality = registry.forPlayer(player);
+
+      city(1, 15);
+      city(10, 17);
+      fertile(3, 17, 0);
+
+      try {
+        // 29 fertile tiles, and its two cities counted twice: full at 7 each, 4 × 7 + 2.
+        expect(settling.isCrowded(player, landMassOf(1, 15))).equal(true);
+
+        // Two fifths of the way to Perfectionist: 6.6 each, 4 × 6.6 + 2, which 29 is enough for.
+        personality.setPlace(DevelopmentScale, -0.4);
+        settling.invalidate();
+        expect(settling.isCrowded(player, landMassOf(1, 15))).equal(false);
+      } finally {
+        registry.unregister(personality);
+      }
     });
 
     it('should offer no crowded site on a land mass that’s full, but still any with room', async (): Promise<void> => {
