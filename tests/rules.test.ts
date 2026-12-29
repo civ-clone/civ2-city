@@ -48,26 +48,40 @@ describe('city:captured', (): void => {
     expect(shrinks(2, founder, null)).true;
   });
 
-  it('keeps its build, resets its progress and stops Auto, whoever takes it', (): void => {
+  it('keeps a person’s build they can go on with, and resets its progress and stops Auto, whoever takes it', (): void => {
     const log: unknown[][] = [],
       cityBuild = {
         progress: () => ({
           set: (value: number) => log.push(['progress', value]),
         }),
         setAuto: (value: boolean) => log.push(['auto', value]),
-        building: () => ({}),
+        building: () => ({ item: () => City }),
+        getAvailable: () => ({}),
         clearQueue: () => log.push(['clearQueue']),
         reprice: () => log.push(['reprice']),
       },
-      rules = captured(undefined, sized(2), {
-        getByCity: () => cityBuild,
-      } as any);
+      rules = captured(
+        undefined,
+        sized(2),
+        { getByCity: () => cityBuild } as any,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { clientRegistry: playedBy(captor) }
+      );
 
     [
       'civ2-city:city/captured/reset-build-progress',
       'civ2-city:city/captured/stop-auto',
       'civ2-city:city/captured/keep-build',
-    ].forEach((id) => byId(rules, id).process(instanceOf(City), captor));
+    ].forEach((id) =>
+      byId(rules, id).process(
+        instanceOf(City, { destroyed: () => false, player: () => captor }),
+        captor
+      )
+    );
 
     expect(log).eql([
       ['progress', 0],

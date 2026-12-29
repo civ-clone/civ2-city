@@ -15,18 +15,20 @@ const Effect_1 = require("@civ-clone/core-rule/Effect");
 const InciteRevolt_1 = require("@civ-clone/base-unit-action-incite-revolt/InciteRevolt");
 const captureAftermath_1 = require("../../lib/captureAftermath");
 const RuleIds_1 = require("../../RuleIds");
+const Priority_1 = require("@civ-clone/core-rule/Priority");
 const founder_1 = require("../../lib/founder");
-const captured_1 = require("@civ-clone/base-city-lifecycle/lib/captured");
+const capturedBuild_1 = require("../../lib/capturedBuild");
+const takingAdvance_1 = require("@civ-clone/civ2-science/lib/takingAdvance");
 const assignWorkers_1 = require("@civ-clone/base-city-lifecycle/lib/assignWorkers");
 // What happens to a city that changes hands, as Civilization II has it (OpenCiv2 `src/auto/city.cpp`
-//  `city_capture_aftermath`, richardpenman/civ2@49f26ec): its shield box is emptied, Auto is turned off, it keeps what
-//  it was building, and it loses a citizen. Plunder, the units it supported and Partisans are in `captured-aftermath`;
-//  lost improvements and the Palace are civ2-city-improvement's, the stolen advance civ2-science's.
+//  `city_capture_aftermath`, richardpenman/civ2@49f26ec): its shield box is emptied, Auto is turned off, it loses a
+//  citizen, and what it was building is settled for its new owner (`lib/capturedBuild`). Plunder, the units it supported
+//  and Partisans are in `captured-aftermath`; lost improvements and the Palace are civ2-city-improvement's, the stolen
+//  advance civ2-science's.
 const getRules = (unitRegistry = UnitRegistry_1.instance, cityGrowthRegistry = CityGrowthRegistry_1.instance, cityBuildRegistry = CityBuildRegistry_1.instance, engine = Engine_1.instance, playerWorldRegistry = PlayerWorldRegistry_1.instance, workedTileRegistry = WorkedTileRegistry_1.instance, specialistRegistry = SpecialistRegistry_1.instance, availableSpecialistRegistry = AvailableSpecialistRegistry_1.instance, capture = {}) => [
     new Captured_1.default('civ2-city:city/captured/reset-build-progress', new Effect_1.default((capturedCity) => cityBuildRegistry.getByCity(capturedCity).progress().set(0))),
     new Captured_1.default('civ2-city:city/captured/stop-auto', new Effect_1.default((capturedCity) => cityBuildRegistry.getByCity(capturedCity).setAuto(false))),
-    // Whoever takes it, the item stays, at the new owner's price.
-    new Captured_1.default(RuleIds_1.KEEP_CAPTURED_BUILD_RULE, new Effect_1.default((capturedCity) => (0, captured_1.keepCapturedBuild)(cityBuildRegistry.getByCity(capturedCity)))),
+    new Captured_1.default(RuleIds_1.KEEP_CAPTURED_BUILD_RULE, new Priority_1.default(captureAftermath_1.capturedBuildPriority), new Effect_1.default((capturedCity) => (0, capturedBuild_1.default)(capturedCity, cityBuildRegistry.getByCity(capturedCity), unitRegistry, (0, captureAftermath_1.withCaptureDefaults)(capture), (0, takingAdvance_1.takingAdvance)(capturedCity)))),
     // A city conquered from another than its founder (as Civ2 counts it: `lib/founder`) loses a citizen, so one of size 1 is destroyed; one taken by a
     //  Diplomat or Spy, or retaken by its founder, loses one only when it has one to spare (`city_capture_aftermath`).
     new Captured_1.default('civ2-city:city/captured/shrink', new Criterion_1.default((capturedCity, capturingPlayer, player, cause) => cityGrowthRegistry.getByCity(capturedCity).size() > 1 ||

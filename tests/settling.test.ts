@@ -394,7 +394,10 @@ describe('how computer players settle', (): void => {
     });
 
     ['staggered-iso', 'hex-odd-r'].forEach((topologyId) =>
-      it(`should keep cities apart on a ${topologyId} grid`, async (): Promise<void> => {
+      it(`should keep cities apart on a ${topologyId} grid`, async function (): Promise<void> {
+        // It asks about every tile of the land, which takes longer than Mocha's 2 seconds on a busy machine.
+        this.timeout(20000);
+
         const { city, player, settling, world } = await setUp({ topologyId }),
           from = city(20, 6).tile();
 

@@ -73,7 +73,9 @@ effective @COSMIC values; the tables by government are civ2-government's, and th
   worked out again when a city is founded, captured or destroyed, an improvement is built, or a road or railroad is
   built, pillaged or removed; a unit moving onto or off the route only counts when the link is next worked out.
 - **Capture** (`Rules/City/captured`, `lib/captureAftermath`, numbers in `lib/capture`): the box is emptied, Auto
-  turned off and the item kept; the city loses a citizen, unless it was incited or retaken by its founder and has
+  turned off and the previous owner's queue dropped. A computer player and the barbarians choose what to build again,
+  the barbarians starting from the unit that took the city; a person's city goes on with the item if they can build it,
+  or else with the last defensive unit they can, once they have chosen the advance they take (`lib/capturedBuild`). The city loses a citizen, unless it was incited or retaken by its founder and has
   only one. The founder is Civ2's (`lib/founder`): the loser of the city's last capture, or its owner once 63 turns
   have passed since, or the player who founded it if it was never taken; kept in the save as a pending effect. A city
   captured in a game saved before this record existed keeps its original player as its founder until it is taken again.
@@ -149,9 +151,7 @@ effective @COSMIC values; the tables by government are civ2-government's, and th
   no road links.
 - **Capture:** the civil war is civ2-player's. Power ranks are taken as the capture starts (`powerRanksPriority`, before the
   civil war), not at the start of the turn, and reputation and vendettas
-  aren't modelled, so Partisans are never veterans unless a ruleset passes `reputation`/`vendetta`. Not yet: the
-  captor's new build (Settlers for a
-  computer player, the best defender when the item can't be built), the size-1 city a computer player may keep whole,
+  aren't modelled, so Partisans are never veterans unless a ruleset passes `reputation`/`vendetta`. Not yet: the size-1 city a computer player may keep whole,
   and the "defender lost" mark on the city a disbanded unit stood in.
 - **Growth limits and the Granary:** the Aqueduct (8) and Sewer System (12) caps and the Granary's or Pyramids' half
   box are civ2-city-improvement's and civ2-wonder's.

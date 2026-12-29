@@ -418,7 +418,7 @@ describe('city:captured plunder by Barbarians', (): void => {
 });
 
 describe('city:captured order', (): void => {
-  it('takes the power ranks first and the share next, then shrinks before the units, then plunders and raises Partisans after every Normal rule', (): void => {
+  it('takes the power ranks first and the share next, then shrinks before the units, then plunders, settles the build and raises Partisans after every Normal rule', (): void => {
     const ruleRegistry = new RuleRegistry();
 
     ruleRegistry.register(...captured());
@@ -430,7 +430,12 @@ describe('city:captured order', (): void => {
 
     expect(ids.slice(0, 2)).eql(['power-ranks', 'plunder-share']);
     expect(ids.indexOf('shrink')).lessThan(ids.indexOf('rehome-units'));
-    expect(ids.slice(-3)).eql(['plunder', 'partisans', 'founder']);
+    expect(ids.slice(-4)).eql([
+      'plunder',
+      'keep-build',
+      'partisans',
+      'founder',
+    ]);
   });
 });
 

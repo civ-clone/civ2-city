@@ -178,6 +178,12 @@ export const waitBeforePlunder = (
     pending,
   ]);
 };
+/**
+ * What a captured city builds is settled once the city has lost what it loses, which decides what it can build, and
+ *  before the Partisans (`city_capture_aftermath_rehome_units`). So does the advance its captor takes, which a person
+ *  may still be choosing by now: theirs waits for it (civ2-science's `takingAdvance`, `lib/capturedBuild`).
+ */
+export const capturedBuildPriority = 2550;
 export const partisansPriority = 2600;
 
 /**
