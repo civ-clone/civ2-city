@@ -59,10 +59,15 @@ const getRules = (dependencies) => {
             return 0;
         }
     }, 
+    // A person who has lost everything may still be among the players: the original has nobody there.
+    people = () => race
+        .people()
+        .filter((person) => cityRegistry.getByPlayer(person).length > 0 ||
+        unitRegistry.getByPlayer(person).length > 0), 
     // People by power (`civ_update_power_ranks`), strongest first, with the rank of each.
     rankedPeople = eachTurn(turn, () => {
-        const people = race.people();
-        if (people.length === 0) {
+        const living = people();
+        if (living.length === 0) {
             return [];
         }
         const ranks = (0, capture_1.powerRanks)(playerRegistry
@@ -74,7 +79,7 @@ const getRules = (dependencies) => {
                 .getByPlayer(player)
                 .reduce((size, city) => size + cityGrowthRegistry.getByCity(city).size(), 0), goldOf(player)),
         ]));
-        return people
+        return living
             .map((person) => {
             var _a;
             return [
@@ -118,10 +123,10 @@ const getRules = (dependencies) => {
             if (item === null || (0, capitalizationRules_1.isCapitalization)(item)) {
                 return { shields: 0, cost: 0 };
             }
-            const people = rankedPeople(player), build = buildOf(player, item), group = build === 'wonder'
+            const ranked = rankedPeople(player), build = buildOf(player, item), group = build === 'wonder'
                 ? (0, wonderGroups_1.wonderGroupOf)(item)
                 : null, counts = build === 'wonder'
-                ? people.map(([person]) => wondersOf(person, group))
+                ? ranked.map(([person]) => wondersOf(person, group))
                 : [];
             return (0, computerProduction_1.fundingOf)({
                 build,
@@ -134,11 +139,11 @@ const getRules = (dependencies) => {
                 fewestOfPeople: Math.min(99, ...counts),
                 mostOfPeople: Math.max(0, ...counts),
                 humanShipExists: build === 'part' &&
-                    people.some(([person]) => race.exists(person)),
+                    ranked.some(([person]) => race.exists(person)),
                 behind: build === 'part' && race.behind(player),
                 difficulty: (0, level_1.levelOf)(gameDifficultyRegistry),
-                bestHumanRank: (_b = (_a = people[0]) === null || _a === void 0 ? void 0 : _a[1]) !== null && _b !== void 0 ? _b : 0,
-                worstHumanGold: people.length > 0 ? goldOf(people[people.length - 1][0]) : 0,
+                bestHumanRank: (_b = (_a = ranked[0]) === null || _a === void 0 ? void 0 : _a[1]) !== null && _b !== void 0 ? _b : 0,
+                worstHumanGold: ranked.length > 0 ? goldOf(ranked[ranked.length - 1][0]) : 0,
             });
         })),
     ];

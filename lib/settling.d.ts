@@ -38,6 +38,11 @@ export interface SettlingDependencies {
   allied?: (player: Player, other: Player) => boolean;
   /** Whether two players are at war. No one is unless given. */
   atWar?: (player: Player, other: Player) => boolean;
+  /**
+   * Whether the original would set a player's science rate itself, as it does its computer players' and never a person's.
+   *  Everyone's unless given.
+   */
+  setsScience?: (player: Player) => boolean;
 }
 /** The leader's `expand`: 1 Expansionist, −1 Perfectionist, 0 otherwise. */
 export declare const expandOf: (
@@ -122,6 +127,11 @@ export declare class Settling {
    * Whether the player has land left to fill or fight for (`civ_turn`'s `needs_expansion`, `src/auto/civ.cpp`): a land
    *  mass with a city of its own that isn't crowded and has others on it but allies, or that has an enemy's units on it
    *  or a barbarian city.
+   *
+   * Simpler than the original (`ai_assess_continent_rivals`), which leaves out others with no units there, or with neither
+   *  a city nor a quarter of the player's attack, counts one it means to attack as an enemy, and a person it has a treaty
+   *  with whose attack there is more than its forces. `standing` is what decides where it settles too, which leaves those
+   *  out the same way.
    */
   needsExpansion(player: Player): boolean;
   /**

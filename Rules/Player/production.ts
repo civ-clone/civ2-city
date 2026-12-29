@@ -123,11 +123,20 @@ export const getRules = (
         return 0;
       }
     },
+    // A person who has lost everything may still be among the players: the original has nobody there.
+    people = (): Player[] =>
+      race
+        .people()
+        .filter(
+          (person: Player): boolean =>
+            cityRegistry.getByPlayer(person).length > 0 ||
+            unitRegistry.getByPlayer(person).length > 0
+        ),
     // People by power (`civ_update_power_ranks`), strongest first, with the rank of each.
     rankedPeople = eachTurn(turn, (): [Player, number][] => {
-      const people = race.people();
+      const living = people();
 
-      if (people.length === 0) {
+      if (living.length === 0) {
         return [];
       }
 
@@ -154,7 +163,7 @@ export const getRules = (
           ])
       );
 
-      return people
+      return living
         .map((person: Player): [Player, number] => [
           person,
           ranks.get(person) ?? 0,
@@ -213,7 +222,7 @@ export const getRules = (
           return { shields: 0, cost: 0 };
         }
 
-        const people = rankedPeople(player),
+        const ranked = rankedPeople(player),
           build = buildOf(player, item),
           group =
             build === 'wonder'
@@ -221,7 +230,7 @@ export const getRules = (
               : null,
           counts =
             build === 'wonder'
-              ? people.map(([person]): number => wondersOf(person, group))
+              ? ranked.map(([person]): number => wondersOf(person, group))
               : [];
 
         return fundingOf({
@@ -237,12 +246,12 @@ export const getRules = (
           mostOfPeople: Math.max(0, ...counts),
           humanShipExists:
             build === 'part' &&
-            people.some(([person]): boolean => race.exists(person)),
+            ranked.some(([person]): boolean => race.exists(person)),
           behind: build === 'part' && race.behind(player),
           difficulty: levelOf(gameDifficultyRegistry),
-          bestHumanRank: people[0]?.[1] ?? 0,
+          bestHumanRank: ranked[0]?.[1] ?? 0,
           worstHumanGold:
-            people.length > 0 ? goldOf(people[people.length - 1][0]) : 0,
+            ranked.length > 0 ? goldOf(ranked[ranked.length - 1][0]) : 0,
         });
       })
     ),

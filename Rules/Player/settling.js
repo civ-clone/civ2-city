@@ -17,11 +17,11 @@ const NO_SITE = { worth: 0, crowded: false };
  *  their cities, how many of their Settlers work the land, when a city builds Settlers first,
  *  and what they put into science.
  */
-const getRules = (dependencies = {}, settling = new settling_1.default(dependencies)) => [
+const getRules = (dependencies = {}, settling = new settling_1.default(dependencies), { setsScience = () => true } = dependencies) => [
     new CitySite_1.default(RuleIds_1.CITY_SITE_RULE, new Effect_1.default((player, tile) => { var _a; return (_a = settling.site(player, tile)) !== null && _a !== void 0 ? _a : NO_SITE; })),
     new TerrainWorkersWanted_1.default(RuleIds_1.TERRAIN_WORKERS_RULE, new Effect_1.default((player) => settling.workersWanted(player))),
     new SettlersFirst_1.default(RuleIds_1.SETTLERS_FIRST_RULE, new Criterion_1.default((city) => settling.settlersFirst(city)), new Effect_1.default(() => true)),
-    new ScienceRateWanted_1.default(RuleIds_1.SCIENCE_RATE_RULE, new Effect_1.default((player, state) => settling.hasLearntForShip(player)
+    new ScienceRateWanted_1.default(RuleIds_1.SCIENCE_RATE_RULE, new Criterion_1.default((player) => setsScience(player)), new Effect_1.default((player, state) => settling.hasLearntForShip(player)
         ? 0
         : (0, scienceRate_1.default)(state, settling.needsExpansion(player)))),
     new TerrainChanged_1.default('civ2-city:player/settling/terrain-changed', new Effect_1.default(() => settling.invalidate())),

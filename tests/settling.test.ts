@@ -550,6 +550,19 @@ describe('how computer players settle', (): void => {
     expect(scienceRateWanted(ruleRegistry, player, state)).equal(0);
   });
 
+  it('should leave the science rate of anyone the original wouldn’t set it for alone', async (): Promise<void> => {
+    // One that knows everything, whose science would be stopped.
+    const { dependencies, player, ruleRegistry } = await setUp({
+        mapMaking: true,
+      }),
+      state = { luxuries: 0, gold: 9000, scienceBias: 1, turn: 1 };
+
+    ruleRegistry.register(
+      ...getRules({ ...dependencies, setsScience: () => false })
+    );
+    expect(scienceRateWanted(ruleRegistry, player, state)).equal(null);
+  });
+
   it('should answer the shared AI’s rules, and forget the terrain when it changes', async (): Promise<void> => {
     const { city, dependencies, player, ruleRegistry, settling, world } =
         await setUp(),

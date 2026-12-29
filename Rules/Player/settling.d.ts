@@ -11,7 +11,8 @@ import TerrainWorkersWanted from '@civ-clone/base-strategy-ai/Rules/TerrainWorke
  */
 export declare const getRules: (
   dependencies?: SettlingDependencies,
-  settling?: Settling
+  settling?: Settling,
+  { setsScience }?: SettlingDependencies
 ) => (
   | CitySite
   | ScienceRateWanted

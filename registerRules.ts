@@ -38,6 +38,7 @@ import CapitalLink from './lib/capitalLink';
 import TradeGoods from './lib/cityGoods';
 import alliedBy from './lib/allied';
 import cityIncited from './Rules/City/incited';
+import isHuman from '@civ-clone/civ2-difficulty/isHuman';
 import dependenciesOf from '@civ-clone/civ2-diplomacy/lib/dependenciesOf';
 import unitTradeRouteEstablished from './Rules/Unit/trade-route-established';
 import cityYield from './Rules/City/yield';
@@ -329,6 +330,9 @@ export const register = (game: Game): void => {
           player,
           other
         ) === TreatyLevel.War,
+      // Automate leaves a person's rates to the shared AI, as a city state's are.
+      setsScience: (player: Player): boolean =>
+        !isHuman(player, game.clients) && !isCityState(game, player),
       cityBuildRegistry: game.cityBuilds,
       cityRegistry: game.cities,
       landMassRegistry: game.landMasses,

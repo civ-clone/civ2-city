@@ -1,12 +1,18 @@
 import { FundingState, fundingOf } from '../lib/computerProduction';
 import { atLevel, instanceOf, playedBy } from './lib/stubs';
 import ApolloProgram from '@civ-clone/base-wonder-apolloprogram/ApolloProgram';
+import { CIVIL_DISORDER } from '../lib/chooseProductionState';
 import Capitalization from '@civ-clone/base-city-improvement-capitalization/Capitalization';
 import City from '@civ-clone/core-city/City';
 import Colossus from '@civ-clone/base-wonder-colossus/Colossus';
 import CureForCancer from '@civ-clone/base-wonder-cureforcancer/CureForCancer';
 import Gold from '@civ-clone/base-city-yield-gold/Gold';
-import { PendingEffectRegistry } from '@civ-clone/core-pending-effect';
+import {
+  PendingEffect,
+  PendingEffectRegistry,
+} from '@civ-clone/core-pending-effect';
+import Destroyer from '@civ-clone/base-unit-destroyer/Destroyer';
+import Palace from '@civ-clone/base-city-improvement-palace/Palace';
 import Player from '@civ-clone/core-player/Player';
 import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
 import Pyramids from '@civ-clone/base-wonder-pyramids/Pyramids';
@@ -140,68 +146,120 @@ describe("the Wonders' groups", (): void => {
 });
 
 describe("a computer player's production, as the shared AI asks", (): void => {
+  // A person with a city of `size`, or with nothing left at 0. `parts`, of a ship they're building, and `knows`, whether
+  //  they know Space Flight.
+  type Person = {
+    gold?: number;
+    knows?: boolean;
+    parts?: boolean;
+    size?: number;
+    wonders?: (typeof Wonder)[];
+  };
+
   const setUp = (
     item: unknown,
     gold: number,
-    automated = false,
-    cityState = false
+    {
+      automated = false,
+      cityState = false,
+      disorder = false,
+      people = [{ wonders: [Colossus as unknown as typeof Wonder] }],
+      progress = 10,
+      undefended = false,
+    }: {
+      automated?: boolean;
+      cityState?: boolean;
+      disorder?: boolean;
+      people?: Person[];
+      progress?: number;
+      undefended?: boolean;
+    } = {}
   ) => {
     const computer = instanceOf(Player),
-      person = instanceOf(Player),
-      players = [computer, person],
+      persons = new Map<Player, Person>(
+        people.map((person) => [instanceOf(Player), person])
+      ),
       city = {
         player: () => computer,
         tile: () => ({}),
         yields: () => [],
       } as unknown as City,
-      treasury = {
-        player: () => computer,
-        value: () => gold,
-        yield: () => Gold,
-      } as unknown as PlayerTreasury,
+      treasuryOf = (player: Player, amount: number) =>
+        ({
+          player: () => player,
+          value: () => amount,
+          yield: () => Gold,
+        } as unknown as PlayerTreasury),
+      treasury = treasuryOf(computer, gold),
       rules = new RuleRegistry(),
-      wonders: [Player, typeof Wonder][] = [
-        [computer, Pyramids as unknown as typeof Wonder],
-        [person, Colossus as unknown as typeof Wonder],
-      ],
+      pendingEffectRegistry = new PendingEffectRegistry(),
       wondersOf = (player: Player) =>
-        wonders
-          .filter(([owner]) => owner === player)
-          .map(([, Type]) => instanceOf(Type));
+        (player === computer
+          ? [Pyramids as unknown as typeof Wonder]
+          : persons.get(player)!.wonders ?? []
+        ).map((Type) => instanceOf(Type));
+
+    if (disorder) {
+      pendingEffectRegistry.register(new PendingEffect(CIVIL_DISORDER, city));
+    }
 
     rules.register(
       ...getRules({
         cityBuildRegistry: {
           getByCity: () => ({
             building: () => (item === null ? null : { item: () => item }),
-            progress: () => ({ value: () => 10 }),
+            progress: () => ({ value: () => progress }),
             remaining: () => 1000,
           }),
         } as any,
-        cityGrowthRegistry: { getByCity: () => ({ size: () => 4 }) } as any,
-        cityRegistry: { getByPlayer: () => [] } as any,
-        clientRegistry: automated
-          ? playedBy(person, computer)
-          : playedBy(person),
+        cityGrowthRegistry: {
+          getByCity: ({ size }: { size: number }) => ({ size: () => size }),
+        } as any,
+        cityRegistry: {
+          getByPlayer: (player: Player) => {
+            const size = persons.get(player)?.size ?? 4;
+
+            return player === computer || size === 0 ? [] : [{ size }];
+          },
+        } as any,
+        clientRegistry: playedBy(
+          ...persons.keys(),
+          ...(automated ? [computer] : [])
+        ),
         gameDifficultyRegistry: atLevel(3),
         isCityState: () => cityState,
-        pendingEffectRegistry: new PendingEffectRegistry(),
-        playerRegistry: { entries: () => players } as any,
+        pendingEffectRegistry,
+        playerRegistry: { entries: () => [computer, ...persons.keys()] } as any,
         playerResearchRegistry: {
-          getByPlayer: () => ({ complete: () => [], completed: () => false }),
+          getByPlayer: (player: Player) => ({
+            complete: () => [],
+            completed: () => persons.get(player)?.knows ?? false,
+          }),
         } as any,
         playerTreasuryRegistry: {
-          getByPlayer: (player: Player) =>
-            player === computer ? [treasury] : [],
+          getByPlayer: (player: Player) => [
+            player === computer
+              ? treasury
+              : treasuryOf(player, persons.get(player)!.gold ?? 0),
+          ],
         } as any,
         spaceshipRegistry: {
-          getActiveByPlayer: () => null,
+          getActiveByPlayer: (player: Player) =>
+            persons.get(player)?.parts
+              ? {
+                  activeParts: () => [instanceOf(Structural)],
+                  inactiveParts: () => [],
+                }
+              : null,
           getBy: () => [],
         } as any,
         turn: { value: () => 1 } as any,
-        unitRegistry: { getByPlayer: () => [], getByTile: () => [{}] } as any,
+        unitRegistry: {
+          getByPlayer: () => [],
+          getByTile: () => (undefended ? [] : [{}]),
+        } as any,
         wonderRegistry: {
-          entries: () => wonders.flatMap(([player]) => wondersOf(player)),
+          entries: () => [computer, ...persons.keys()].flatMap(wondersOf),
           getByPlayer: wondersOf,
         } as any,
       })
@@ -222,14 +280,66 @@ describe("a computer player's production, as the shared AI asks", (): void => {
   });
 
   it("leaves a person's cities to buy as they do", (): void => {
-    expect(setUp(Temple, 5120, true)).equal(null);
+    expect(setUp(Temple, 5120, { automated: true })).equal(null);
   });
 
   it("leaves a city state's, which the original has none of, to buy as the shared AI does", (): void => {
-    expect(setUp(Temple, 5120, false, true)).equal(null);
+    expect(setUp(Temple, 5120, { cityState: true })).equal(null);
   });
 
   it('pays nothing into Capitalization, whose box becomes gold as it is', (): void => {
     expect(setUp(Capitalization, 5120)).eql({ shields: 0, cost: 0 });
+  });
+
+  it('pays an eighth for a Palace once it has shields, not before', (): void => {
+    expect(setUp(Palace, 1600, { people: [] })?.shields).equal(200);
+    expect(setUp(Palace, 1600, { people: [], progress: 0 })?.shields).equal(0);
+  });
+
+  it('pays an eighth in a city in disorder, and for a unit in one with none', (): void => {
+    expect(setUp(Temple, 1600, { disorder: true })?.shields).equal(200);
+    expect(setUp(Destroyer, 1600)?.shields).equal(0);
+    expect(setUp(Destroyer, 1600, { undefended: true })?.shields).equal(200);
+  });
+
+  it('pays for a part by whether a person has a ship, and twice that once behind it', (): void => {
+    const part = (person: Person) =>
+      setUp(Structural, 1600, { people: [person] })?.shields;
+
+    expect(part({})).equal(0);
+    expect(part({ parts: true })).equal(12);
+    expect(part({ parts: true, knows: true })).equal(24);
+  });
+
+  it("goes by the best-ranked person's rank and the lowest-ranked one's gold", (): void => {
+    // 100 shields at King: 30 off, over 8 less the best person's rank, and half that if it's richer than the last of them.
+    const cost = (gold: number, people: Person[]) =>
+      setUp(Palace, gold, { people })?.cost;
+
+    // No one to rank: 0, and 0 gold.
+    expect(cost(800, [])).equal(100 - 3);
+    // The strongest of all, 7, and below the computer player, 6, by its 25 for its gold.
+    expect(cost(800, [{ size: 9 }])).equal(100 - 30);
+    expect(cost(800, [{ size: 1 }])).equal(100 - 15);
+    // The last of them has more gold than it, or less, whatever the first has.
+    expect(cost(1600, [{ size: 90 }, { size: 9, gold: 1700 }])).equal(200 - 60);
+    expect(cost(1600, [{ size: 90, gold: 1700 }, { size: 9 }])).equal(200 - 30);
+  });
+
+  it('leaves out a person who has lost everything', (): void => {
+    const gone: Person = { size: 0, gold: 5000, parts: true },
+      colossus = [Colossus as unknown as typeof Wonder];
+
+    // The lowest-ranked person's gold is the living one's, 0, and the fewest Wonders of the group are theirs, 2 to the
+    //  player's 1: a 64th, where counting the other's none would make it a 128th.
+    expect(setUp(Palace, 1600, { people: [{ size: 90 }, gone] })?.cost).equal(
+      200 - 30
+    );
+    expect(
+      setUp(Colossus, 1280, {
+        people: [{ wonders: [...colossus, ...colossus] }, gone],
+      })?.shields
+    ).equal(20);
+    expect(setUp(Structural, 1600, { people: [gone] })?.shields).equal(0);
   });
 });

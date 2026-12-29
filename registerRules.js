@@ -37,6 +37,7 @@ const capitalLink_1 = require("./lib/capitalLink");
 const cityGoods_1 = require("./lib/cityGoods");
 const allied_1 = require("./lib/allied");
 const incited_1 = require("./Rules/City/incited");
+const isHuman_1 = require("@civ-clone/civ2-difficulty/isHuman");
 const dependenciesOf_1 = require("@civ-clone/civ2-diplomacy/lib/dependenciesOf");
 const trade_route_established_1 = require("./Rules/Unit/trade-route-established");
 const yield_1 = require("./Rules/City/yield");
@@ -201,6 +202,8 @@ const register = (game) => {
     game.rules.register(...(0, settling_1.default)({
         allied: (0, allied_1.default)(game.interactions),
         atWar: (player, other) => (0, treatyLevel_1.treatyLevel)({ interactionRegistry: game.interactions }, player, other) === treatyLevel_1.TreatyLevel.War,
+        // Automate leaves a person's rates to the shared AI, as a city state's are.
+        setsScience: (player) => !(0, isHuman_1.default)(player, game.clients) && !(0, cityStateOf_1.isCityState)(game, player),
         cityBuildRegistry: game.cityBuilds,
         cityRegistry: game.cities,
         landMassRegistry: game.landMasses,

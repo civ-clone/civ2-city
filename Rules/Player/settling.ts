@@ -30,7 +30,8 @@ const NO_SITE: CitySiteWorth = { worth: 0, crowded: false };
  */
 export const getRules = (
   dependencies: SettlingDependencies = {},
-  settling: Settling = new Settling(dependencies)
+  settling: Settling = new Settling(dependencies),
+  { setsScience = (): boolean => true }: SettlingDependencies = dependencies
 ): (
   | CitySite
   | ScienceRateWanted
@@ -56,6 +57,7 @@ export const getRules = (
   ),
   new ScienceRateWanted(
     SCIENCE_RATE_RULE,
+    new Criterion((player: Player): boolean => setsScience(player)),
     new Effect((player: Player, state: ScienceRateState): number =>
       settling.hasLearntForShip(player)
         ? 0

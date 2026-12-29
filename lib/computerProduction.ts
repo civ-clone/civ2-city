@@ -40,8 +40,17 @@ export interface FundingState {
  *  build still needs, so where it has more already, as after a change to something cheaper, those shields come out and are
  *  paid for (`int_clamp(0, gold_spent, cost - shield_box)`, which answers the last of the three when it's below 0).
  *
- * Not here: the 64th for a unit whose role is the player's policy on the land mass (`continent_policy`), which only the
- *  original's assessment gives: the shared AI buys the defenders its cities are short of itself.
+ * The original reads the best and worst of the people from `best_human_rank` and `worst_human_rank`, which are power ranks,
+ *  as if they were civilizations' numbers (`power_rank[best_human_rank]`, `civs[worst_human_rank].gold`). There are no such
+ *  numbers here, so both are what they're named for: the rank of the best-ranked person, and the gold of the lowest-ranked.
+ *
+ * Not here:
+ *
+ * - the 64th for a unit whose role is the player's policy on the land mass (`continent_policy`), which only the original's
+ *   assessment gives: the shared AI buys the defenders its cities are short of itself;
+ * - a city that lost a defender since its last turn (`CITYF_DEFENDER_LOST`) counting as one with no unit in it;
+ * - either of those choosing its production again first (`city_set_production(city, 99)`): the shared AI has already put a
+ *   city short of defenders on one.
  */
 export const fundingOf = (
   s: FundingState
