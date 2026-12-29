@@ -1,0 +1,450 @@
+import {
+  CityBuildRegistry,
+  instance as cityBuildRegistryInstance,
+} from '@civ-clone/core-city-build/CityBuildRegistry';
+import {
+  CityRegistry,
+  instance as cityRegistryInstance,
+} from '@civ-clone/core-city/CityRegistry';
+import {
+  LandMassRegistry,
+  instance as landMassRegistryInstance,
+} from '@civ-clone/core-world/LandMassRegistry';
+import {
+  PlayerGovernmentRegistry,
+  instance as playerGovernmentRegistryInstance,
+} from '@civ-clone/core-government/PlayerGovernmentRegistry';
+import {
+  PlayerResearchRegistry,
+  instance as playerResearchRegistryInstance,
+} from '@civ-clone/core-science/PlayerResearchRegistry';
+import {
+  TerrainFeatureRegistry,
+  instance as terrainFeatureRegistryInstance,
+} from '@civ-clone/core-terrain-feature/TerrainFeatureRegistry';
+import {
+  TraitRegistry,
+  instance as traitRegistryInstance,
+} from '@civ-clone/core-civilization/TraitRegistry';
+import {
+  Turn,
+  instance as turnInstance,
+} from '@civ-clone/core-turn-based-game/Turn';
+import {
+  UnitRegistry,
+  instance as unitRegistryInstance,
+} from '@civ-clone/core-unit/UnitRegistry';
+import {
+  RuleRegistry,
+  instance as ruleRegistryInstance,
+} from '@civ-clone/core-rule/RuleRegistry';
+import { MONARCHY, REPUBLIC } from '@civ-clone/civ2-rules/data/governments';
+import City from '@civ-clone/core-city/City';
+import { CitySiteWorth } from '@civ-clone/base-strategy-ai/Rules/CitySite';
+import { DevelopmentScale } from '@civ-clone/core-civilization/LeaderScale';
+import FoundsCities from '@civ-clone/base-unit-trait-founds-cities/FoundsCities';
+import LandMass from '@civ-clone/core-world/LandMass';
+import MapMaking from '@civ-clone/base-science-advance-mapmaking/MapMaking';
+import Player from '@civ-clone/core-player/Player';
+import Tile from '@civ-clone/core-world/Tile';
+import Unit from '@civ-clone/core-unit/Unit';
+import { diagonalDistance } from './capitalLink';
+import fatCross from '@civ-clone/base-city-tiles-fat-cross/lib/fatCross';
+import { fertility } from '@civ-clone/civ2-world/lib/fertility';
+import governmentOf from './government';
+import { hasTrait } from '@civ-clone/core-unit/traits';
+import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
+import { roundedPlayerPlace } from '@civ-clone/base-leader-personality/lib/playerPlace';
+
+// Where Civilization II's computer players found their cities, how many of their Settlers work the land instead, and
+//  when a city builds Settlers before anything else: `ai_orders_city_site`, `ai_civ_turn_assess` (OpenCiv2
+//  `src/auto/ai.cpp`) and `city_choose_production_settler_score` (`src/auto/city_production.cpp`),
+//  richardpenman/civ2@49f26ec.
+
+/** The least fertility a city is founded on (`7 < best_score`). Every Grassland and Plains tile has it to start with. */
+export const SITE_FERTILITY = 8;
+
+/** A site has to be this far from the nearest city, less its fertility (`0xf - near_dist <= best_score`). */
+export const SITE_DISTANCE = 15;
+
+/** A site nearer the nearest city than this is worth `SITE_FERTILITY` at most (`near_dist < 4`). */
+export const NEAR_CITY = 4;
+
+/** Fertile tiles for each city before a land mass is crowded (`base_density`), one more on a large map. */
+export const CITY_DENSITY = 6;
+
+/** `GAME_LARGE_MAP`: 6000 or more in the game's own measure, `map.width` counting half tiles. */
+export const LARGE_MAP = 6000;
+
+// How far from its city a tile's fertility is lowered (`city_refresh_area_tiles`, 45 tiles): all of the 7 × 7 round it but
+//  the corners, by the world's own distance, as `fatCross` leaves the corners off the 5 × 5.
+const CITY_AREA = 4;
+
+export interface SettlingDependencies {
+  cityBuildRegistry?: CityBuildRegistry;
+  cityRegistry?: CityRegistry;
+  landMassRegistry?: LandMassRegistry;
+  playerGovernmentRegistry?: PlayerGovernmentRegistry;
+  playerResearchRegistry?: PlayerResearchRegistry;
+  ruleRegistry?: RuleRegistry;
+  terrainFeatureRegistry?: TerrainFeatureRegistry;
+  traitRegistry?: TraitRegistry;
+  turn?: Turn;
+  unitRegistry?: UnitRegistry;
+  /** Whether two players are allied, whose cities and units the original counts twice. No one is unless given. */
+  allied?: (player: Player, other: Player) => boolean;
+}
+
+// A city that would lower `tile`'s fertility, or be near enough to rule it out, could only be on one of these: each with
+//  how far it is, and whether `tile` would be one of the 21 tiles it works or of the 45 it lowers.
+interface Nearby {
+  tile: Tile;
+  distance: number;
+  worked: boolean;
+  lowered: boolean;
+}
+
+/** The leader's `expand`: 1 Expansionist, −1 Perfectionist, 0 otherwise. */
+export const expandOf = (
+  player: Player,
+  traitRegistry: TraitRegistry = traitRegistryInstance
+): number => roundedPlayerPlace(traitRegistry, player, DevelopmentScale);
+
+/**
+ * How Civilization II's computer players settle, for one game. A tile's fertility, what's near it and its land mass are
+ *  worked out once, until `invalidate()`, which civ2-city's `TerrainChanged` rule calls: the original works fertility
+ *  out as the map is made and keeps it, but it isn't saved here, so a game loaded has to come to the same.
+ */
+export class Settling {
+  private _allied: (player: Player, other: Player) => boolean;
+  private _cityBuildRegistry: CityBuildRegistry;
+  private _cityRegistry: CityRegistry;
+  private _crowded: Map<string, boolean> = new Map();
+  private _crowdedTurn: number | null = null;
+  private _fertile: WeakMap<LandMass, number> = new WeakMap();
+  private _fertility: WeakMap<Tile, number> = new WeakMap();
+  private _landMasses: WeakMap<Tile, LandMass | null> = new WeakMap();
+  private _landMassRegistry: LandMassRegistry;
+  private _nearby: WeakMap<Tile, Nearby[]> = new WeakMap();
+  private _playerGovernmentRegistry: PlayerGovernmentRegistry;
+  private _playerResearchRegistry: PlayerResearchRegistry;
+  private _ruleRegistry: RuleRegistry;
+  private _terrainFeatureRegistry: TerrainFeatureRegistry;
+  private _traitRegistry: TraitRegistry;
+  private _turn: Turn;
+  private _unitRegistry: UnitRegistry;
+
+  constructor({
+    cityBuildRegistry = cityBuildRegistryInstance,
+    cityRegistry = cityRegistryInstance,
+    landMassRegistry = landMassRegistryInstance,
+    playerGovernmentRegistry = playerGovernmentRegistryInstance,
+    playerResearchRegistry = playerResearchRegistryInstance,
+    ruleRegistry = ruleRegistryInstance,
+    terrainFeatureRegistry = terrainFeatureRegistryInstance,
+    traitRegistry = traitRegistryInstance,
+    turn = turnInstance,
+    unitRegistry = unitRegistryInstance,
+    allied = (): boolean => false,
+  }: SettlingDependencies = {}) {
+    this._allied = allied;
+    this._cityBuildRegistry = cityBuildRegistry;
+    this._cityRegistry = cityRegistry;
+    this._landMassRegistry = landMassRegistry;
+    this._playerGovernmentRegistry = playerGovernmentRegistry;
+    this._playerResearchRegistry = playerResearchRegistry;
+    this._ruleRegistry = ruleRegistry;
+    this._terrainFeatureRegistry = terrainFeatureRegistry;
+    this._traitRegistry = traitRegistry;
+    this._turn = turn;
+    this._unitRegistry = unitRegistry;
+  }
+
+  /** Forget what the terrain decides, after a tile's changes. */
+  invalidate(): void {
+    this._crowdedTurn = null;
+    this._fertile = new WeakMap();
+    this._fertility = new WeakMap();
+    this._landMasses = new WeakMap();
+  }
+
+  /**
+   * How good a site `tile` is for `player` (`ai_orders_city_site`): its fertility, 8 at the most near a city, where that's
+   *  no less than 15 less the distance to the nearest city, or where the player has no city on the land mass. A tile a
+   *  city works is never one.
+   *
+   * The original's Settlers stand five turns on the best tile round them that isn't far enough from a city and then
+   *  found a city there all the same (`aux_timer`). Such a tile is a `crowded` site here, while its land mass isn't full.
+   */
+  site(player: Player, tile: Tile): CitySiteWorth | null {
+    if (!tile.isLand()) {
+      return null;
+    }
+
+    const fertile = this.fertility(tile);
+
+    if (fertile === 0) {
+      return null;
+    }
+
+    let worth = fertile,
+      nearest = Infinity;
+
+    for (const near of this.nearby(tile)) {
+      if (this._cityRegistry.getByTile(near.tile) === null) {
+        continue;
+      }
+
+      if (near.worked) {
+        return null;
+      }
+
+      nearest = Math.min(nearest, near.distance);
+
+      if (near.lowered) {
+        // Kept `& 7`, so what was 8 is nothing, and anything else is read as 8 (`tile_owner_or_fertility`).
+        if (fertile === SITE_FERTILITY) {
+          return null;
+        }
+
+        worth = SITE_FERTILITY;
+      }
+
+      // The original asks that the city be on the same land mass.
+      if (
+        near.distance < NEAR_CITY &&
+        this.landMass(near.tile) === this.landMass(tile)
+      ) {
+        worth = SITE_FERTILITY;
+      }
+    }
+
+    if (SITE_DISTANCE - nearest <= worth) {
+      return { worth, crowded: false };
+    }
+
+    const landMass = this.landMass(tile);
+
+    if (
+      !this._cityRegistry
+        .getByPlayer(player)
+        .some((city: City): boolean => this.landMass(city.tile()) === landMass)
+    ) {
+      return { worth, crowded: false };
+    }
+
+    return landMass === null || this.isCrowded(player, landMass)
+      ? null
+      : { worth, crowded: true };
+  }
+
+  /**
+   * How many of the player's Settlers work the land rather than found cities (`ai_civ_turn_assess`, `settler_quota`):
+   *  on each land mass, one for every four of its cities under Anarchy or Despotism, three under Monarchy, Communism or
+   *  Fundamentalism, and two under the Republic or Democracy, near enough: a leader who expands keeps fewer.
+   */
+  workersWanted(player: Player): number {
+    const government = governmentOf(player, this._playerGovernmentRegistry),
+      divisor = government < MONARCHY ? 4 : government < REPUBLIC ? 3 : 2,
+      expand = expandOf(player, this._traitRegistry),
+      cities = new Map<LandMass | null, number>();
+
+    this._cityRegistry.getByPlayer(player).forEach((city: City): void => {
+      const landMass = this.landMass(city.tile());
+
+      cities.set(landMass, (cities.get(landMass) ?? 0) + 1);
+    });
+
+    return [...cities.values()].reduce(
+      (total: number, count: number): number =>
+        total +
+        Math.max(
+          0,
+          Math.trunc(((divisor >> 1) - expand - 1 + count) / divisor)
+        ),
+      0
+    );
+  }
+
+  /**
+   * Whether `city` builds Settlers before anything else (`city_choose_production_settler_score`, where the score is 0):
+   *  its land mass isn't crowded, has none of the player's Settlers on it nor being built there, and has fewer than 4 of
+   *  the player's cities, 5 for a leader who expands and 3 for a perfectionist. A `continent_policy` of 1 (it has to
+   *  defend itself there), which would make it one or two fewer, isn't worked out: it's always taken for 5.
+   */
+  settlersFirst(city: City): boolean {
+    const player = city.player(),
+      landMass = this.landMass(city.tile());
+
+    if (landMass === null) {
+      return false;
+    }
+
+    const cities = this._cityRegistry
+      .getByPlayer(player)
+      .filter(
+        (other: City): boolean => this.landMass(other.tile()) === landMass
+      );
+
+    return (
+      cities.length < expandOf(player, this._traitRegistry) + 4 &&
+      !cities.some((other: City): boolean => {
+        const item = this._cityBuildRegistry
+          .getByCity(other)
+          .building()
+          ?.item() as unknown as typeof Unit | undefined;
+
+        return (
+          other !== city &&
+          item?.prototype instanceof Unit &&
+          hasTrait(item, FoundsCities, this._ruleRegistry)
+        );
+      }) &&
+      !this._unitRegistry.getByPlayer(player).some(
+        (unit: Unit): boolean =>
+          unit.hasTrait(FoundsCities) &&
+          // One that began the game belongs to no city, and isn't counted.
+          Boolean(unit.city()) &&
+          this.landMass(unit.tile()) === landMass
+      ) &&
+      !this.isCrowded(player, landMass)
+    );
+  }
+
+  /**
+   * Whether `landMass` is crowded for `player` (`ai_assess_continent_policy`, policy 4), worked out once a turn: once it
+   *  knows Map Making, when there are fewer fertile tiles than 6 (7 on a large map, and as many more as its leader's
+   *  `expand` + 1 where it's alone there) for every city, or fewer tiles than twice the units. The original counts the
+   *  player's own cities and units twice, once among everyone's, and an ally's too, and no
+   *  barbarian's.
+   */
+  isCrowded(player: Player, landMass: LandMass): boolean {
+    const turn = this._turn.value(),
+      key = `${player.id()}:${landMass.id()}`;
+
+    if (this._crowdedTurn !== turn) {
+      this._crowded.clear();
+      this._crowdedTurn = turn;
+    }
+
+    if (!this._crowded.has(key)) {
+      this._crowded.set(key, this.workOutCrowded(player, landMass));
+    }
+
+    return this._crowded.get(key)!;
+  }
+
+  /** The tile's fertility as the map was made (civ2-world), 0 or 8 to 15. */
+  fertility(tile: Tile): number {
+    if (!this._fertility.has(tile)) {
+      this._fertility.set(tile, fertility(tile, this._terrainFeatureRegistry));
+    }
+
+    return this._fertility.get(tile)!;
+  }
+
+  private landMass(tile: Tile): LandMass | null {
+    if (!this._landMasses.has(tile)) {
+      this._landMasses.set(tile, this._landMassRegistry.getByTile(tile));
+    }
+
+    return this._landMasses.get(tile)!;
+  }
+
+  private nearby(tile: Tile): Nearby[] {
+    if (!this._nearby.has(tile)) {
+      const worked = new Set<Tile>(fatCross(tile).entries()),
+        lowered = new Set<Tile>(fatCross(tile, CITY_AREA).entries());
+
+      this._nearby.set(
+        tile,
+        tile
+          .getSurroundingArea(SITE_DISTANCE - SITE_FERTILITY)
+          .entries()
+          .map(
+            (near: Tile): Nearby => ({
+              tile: near,
+              distance: diagonalDistance(tile, near),
+              worked: worked.has(near),
+              lowered: lowered.has(near),
+            })
+          )
+          .filter(
+            ({ distance, lowered }: Nearby): boolean =>
+              lowered || distance < SITE_DISTANCE - SITE_FERTILITY
+          )
+      );
+    }
+
+    return this._nearby.get(tile)!;
+  }
+
+  private workOutCrowded(player: Player, landMass: LandMass): boolean {
+    let knowsMapMaking = false;
+
+    try {
+      knowsMapMaking = this._playerResearchRegistry
+        .getByPlayer(player)
+        .completed(MapMaking);
+    } catch (e) {
+      // A player with no research, as the barbarians.
+    }
+
+    if (!knowsMapMaking) {
+      return false;
+    }
+
+    let alone = true;
+
+    // How many times the original counts something of `other`'s: its own twice, an ally's twice, anyone else's once.
+    const share = (other: Player): number => {
+        const allied = other !== player && this._allied(player, other);
+
+        if (other !== player && !allied) {
+          alone = false;
+        }
+
+        return other === player || allied ? 2 : 1;
+      },
+      cities = this._cityRegistry
+        .entries()
+        .filter(
+          (city: City): boolean =>
+            !isBarbarian(city.player()) &&
+            this.landMass(city.tile()) === landMass
+        )
+        .reduce((total, city) => total + share(city.player()), 0),
+      units = this._unitRegistry
+        .entries()
+        .filter(
+          (unit: Unit): boolean =>
+            !unit.destroyed() &&
+            !isBarbarian(unit.player()) &&
+            unit.attack().value() > 0 &&
+            this.landMass(unit.tile()) === landMass
+        )
+        .reduce((total, unit) => total + share(unit.player()), 0),
+      [first] = landMass.tiles(),
+      map = first.map(),
+      density =
+        CITY_DENSITY +
+        (map.width() * 2 * map.height() >= LARGE_MAP ? 1 : 0) +
+        (alone ? expandOf(player, this._traitRegistry) + 1 : 0);
+
+    if (!this._fertile.has(landMass)) {
+      this._fertile.set(
+        landMass,
+        landMass
+          .tiles()
+          .filter((tile: Tile): boolean => this.fertility(tile) > 0).length
+      );
+    }
+
+    return (
+      this._fertile.get(landMass)! < cities * density + 2 ||
+      landMass.tiles().length < units * 2
+    );
+  }
+}
+
+export default Settling;
