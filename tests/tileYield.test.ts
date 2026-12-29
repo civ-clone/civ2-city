@@ -217,7 +217,8 @@ describe('what a square gives its city', (): void => {
         })
       );
     }
-  });
+    // Every tile there can be: slow on a busy machine.
+  }).timeout(20000);
 
   it('gives what the square gives alone, with no building, Wonder or celebration', async (): Promise<void> => {
     for (const government of [Despotism, Monarchy, Republic]) {

@@ -1,3 +1,4 @@
+import { CityGrowthRegistry } from '@civ-clone/core-city-growth/CityGrowthRegistry';
 import { CityRegistry } from '@civ-clone/core-city/CityRegistry';
 import { Engine } from '@civ-clone/core-engine/Engine';
 import { InteractionRegistry } from '@civ-clone/core-diplomacy/InteractionRegistry';
@@ -6,6 +7,7 @@ import { PlayerTreasuryRegistry } from '@civ-clone/core-treasury/PlayerTreasuryR
 import { RuleRegistry } from '@civ-clone/core-rule/RuleRegistry';
 import { TradeRouteRegistry } from '@civ-clone/core-city/TradeRouteRegistry';
 import { Turn } from '@civ-clone/core-turn-based-game/Turn';
+import TradeGoods from '../../lib/cityGoods';
 import CapitalLink from '../../lib/capitalLink';
 import City from '@civ-clone/core-city/City';
 import TradeRouteEstablished from '@civ-clone/base-unit-action-establish-trade-route/Rules/TradeRouteEstablished';
@@ -19,6 +21,7 @@ export interface TradeRouteEstablishedDependencies {
   capitalLink: CapitalLink;
   /** Where each city's base trade is kept (`lib/baseTrade`), which the delivery only reads. */
   pendingEffectRegistry?: PendingEffectRegistry;
+  cityGrowthRegistry?: CityGrowthRegistry;
   cityRegistry?: CityRegistry;
   engine?: Engine;
   interactionRegistry?: InteractionRegistry;
@@ -28,11 +31,8 @@ export interface TradeRouteEstablishedDependencies {
   ruleRegistry?: RuleRegistry;
   tradeRouteRegistry?: TradeRouteRegistry;
   turn?: Turn;
-  /**
-   * How many of `city`'s three demands are for `goods` (`cities[].demands`). Goods are only names here (no supply and
-   *  demand), so none unless given.
-   */
-  demanded?: (city: City, goods: string) => number;
+  /** What each city supplies and demands, and what each unit carries: over these registries, unless given. */
+  tradeGoods?: TradeGoods;
 }
 /**
  * The city a trade route runs from: the unit's home, or, with none, the deliverer's city nearest it
@@ -42,20 +42,31 @@ export declare const tradeRouteHome: (
   unit: Unit,
   cityRegistry?: CityRegistry
 ) => City | null;
-/** The goods a unit carries: one of `lib/tradeRoutes`'s `goods`, picked by its id. */
-export declare const tradeRouteGoods: (unit: Unit) => string;
+/** What else `unit:trade-route-established` says of a delivery, after its goods and bonus. */
+export interface Delivery {
+  /** How many of the city's demands were for the goods. */
+  demanded: number;
+  /** The food the city took in: only a delivery of food brings any, and it earns nothing. */
+  food: number;
+  /** What the city sends back on its own route, or `null` with none (a delivery of food has none). */
+  returned: string | null;
+}
 /**
  * A Caravan or Freight arrives in a city to trade (`unit_caravan_establish_trade`, `unit.cpp:677-729`), for
  *  base-unit-action-establish-trade-route's `EstablishTradeRoute`, before the unit is used up. Its owner earns
  *  `deliveryBonus` (`lib/tradeRoutes`) in gold and as much again in research; each of the two players thinks better of
  *  the other by 10 (`civ_adjust_attitude`, −10 both ways, higher being worse); and the home city takes a route to the
- *  city, and the city one back (`city_add_trade_route` twice).
+ *  city with those goods, and the city one back with goods of its own (`city_add_trade_route` twice).
  *
- * Emits `unit:trade-route-established` with the player, the home city, the city, the goods and the bonus.
+ * Food (`FOOD`) earns nothing: it fills half the city's food box, and there's no route back.
+ *
+ * Emits `unit:trade-route-established` with the player, the home city, the city, the goods, the bonus and the rest of
+ *  the `Delivery`.
  */
 export declare const getRules: ({
   capitalLink,
   pendingEffectRegistry,
+  cityGrowthRegistry,
   cityRegistry,
   engine,
   interactionRegistry,
@@ -65,6 +76,6 @@ export declare const getRules: ({
   ruleRegistry,
   tradeRouteRegistry,
   turn,
-  demanded,
+  tradeGoods,
 }: TradeRouteEstablishedDependencies) => TradeRouteEstablished[];
 export default getRules;

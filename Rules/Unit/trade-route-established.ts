@@ -1,4 +1,8 @@
 import {
+  CityGrowthRegistry,
+  instance as cityGrowthRegistryInstance,
+} from '@civ-clone/core-city-growth/CityGrowthRegistry';
+import {
   CityRegistry,
   instance as cityRegistryInstance,
 } from '@civ-clone/core-city/CityRegistry';
@@ -30,10 +34,7 @@ import {
   Turn,
   instance as turnInstance,
 } from '@civ-clone/core-turn-based-game/Turn';
-import {
-  addTradeRoute,
-  replaceWeakest,
-} from '@civ-clone/base-city-trade-route/lib/addTradeRoute';
+import { addTradeRoute } from '@civ-clone/base-city-trade-route/lib/addTradeRoute';
 import {
   deliveryBonus,
   goods,
@@ -42,6 +43,9 @@ import {
 } from '../../lib/tradeRoutes';
 import Advance from '@civ-clone/core-science/Advance';
 import Cost from '@civ-clone/core-science/Rules/Cost';
+import { Food } from '../../Yields';
+import TradeGoods, { FOOD } from '../../lib/cityGoods';
+import TradeRoute from '@civ-clone/core-city/TradeRoute';
 import mapSize from '@civ-clone/civ2-rules/lib/mapSize';
 import Airport from '@civ-clone/base-city-improvement-airport/Airport';
 import CapitalLink, { diagonalDistance } from '../../lib/capitalLink';
@@ -58,13 +62,13 @@ import Research from '@civ-clone/core-science/Yields/Research';
 import Superhighways from '@civ-clone/base-city-improvement-superhighways/Superhighways';
 import TradeRouteEstablished from '@civ-clone/base-unit-action-establish-trade-route/Rules/TradeRouteEstablished';
 import Unit from '@civ-clone/core-unit/Unit';
+import { adoptRouteGoods } from '../../lib/olderRouteGoods';
 import { attitude } from '@civ-clone/civ2-diplomacy/lib/relations';
 import {
   PendingEffectRegistry,
   instance as pendingEffectRegistryInstance,
 } from '@civ-clone/core-pending-effect';
 import { baseTradeOf } from '../../lib/baseTrade';
-import { goodsFor } from '@civ-clone/base-city-trade-route/lib/goods';
 import { instance as rngInstance } from '@civ-clone/core-random';
 import { nearestCity } from '@civ-clone/base-unit-agent/lib/escape';
 import { tradeRouteLimit } from '@civ-clone/base-city-trade-route/lib/tradeRouteLimit';
@@ -77,6 +81,7 @@ export interface TradeRouteEstablishedDependencies {
   capitalLink: CapitalLink;
   /** Where each city's base trade is kept (`lib/baseTrade`), which the delivery only reads. */
   pendingEffectRegistry?: PendingEffectRegistry;
+  cityGrowthRegistry?: CityGrowthRegistry;
   cityRegistry?: CityRegistry;
   engine?: Engine;
   interactionRegistry?: InteractionRegistry;
@@ -86,11 +91,8 @@ export interface TradeRouteEstablishedDependencies {
   ruleRegistry?: RuleRegistry;
   tradeRouteRegistry?: TradeRouteRegistry;
   turn?: Turn;
-  /**
-   * How many of `city`'s three demands are for `goods` (`cities[].demands`). Goods are only names here (no supply and
-   *  demand), so none unless given.
-   */
-  demanded?: (city: City, goods: string) => number;
+  /** What each city supplies and demands, and what each unit carries: over these registries, unless given. */
+  tradeGoods?: TradeGoods;
 }
 
 /**
@@ -102,21 +104,32 @@ export const tradeRouteHome = (
   cityRegistry: CityRegistry = cityRegistryInstance
 ): City | null => unit.city() ?? nearestCity(unit, cityRegistry);
 
-/** The goods a unit carries: one of `lib/tradeRoutes`'s `goods`, picked by its id. */
-export const tradeRouteGoods = (unit: Unit): string => goodsFor(unit, goods);
+/** What else `unit:trade-route-established` says of a delivery, after its goods and bonus. */
+export interface Delivery {
+  /** How many of the city's demands were for the goods. */
+  demanded: number;
+  /** The food the city took in: only a delivery of food brings any, and it earns nothing. */
+  food: number;
+  /** What the city sends back on its own route, or `null` with none (a delivery of food has none). */
+  returned: string | null;
+}
 
 /**
  * A Caravan or Freight arrives in a city to trade (`unit_caravan_establish_trade`, `unit.cpp:677-729`), for
  *  base-unit-action-establish-trade-route's `EstablishTradeRoute`, before the unit is used up. Its owner earns
  *  `deliveryBonus` (`lib/tradeRoutes`) in gold and as much again in research; each of the two players thinks better of
  *  the other by 10 (`civ_adjust_attitude`, −10 both ways, higher being worse); and the home city takes a route to the
- *  city, and the city one back (`city_add_trade_route` twice).
+ *  city with those goods, and the city one back with goods of its own (`city_add_trade_route` twice).
  *
- * Emits `unit:trade-route-established` with the player, the home city, the city, the goods and the bonus.
+ * Food (`FOOD`) earns nothing: it fills half the city's food box, and there's no route back.
+ *
+ * Emits `unit:trade-route-established` with the player, the home city, the city, the goods, the bonus and the rest of
+ *  the `Delivery`.
  */
 export const getRules = ({
   capitalLink,
   pendingEffectRegistry = pendingEffectRegistryInstance,
+  cityGrowthRegistry = cityGrowthRegistryInstance,
   cityRegistry = cityRegistryInstance,
   engine = engineInstance,
   interactionRegistry = interactionRegistryInstance,
@@ -126,7 +139,15 @@ export const getRules = ({
   ruleRegistry = ruleRegistryInstance,
   tradeRouteRegistry = tradeRouteRegistryInstance,
   turn = turnInstance,
-  demanded = (): number => 0,
+  tradeGoods = new TradeGoods({
+    cityGrowthRegistry,
+    cityRegistry,
+    pendingEffectRegistry,
+    playerResearchRegistry,
+    ruleRegistry,
+    tradeRouteRegistry,
+    turn,
+  }),
 }: TradeRouteEstablishedDependencies): TradeRouteEstablished[] => {
   const knows = (player: Player, AdvanceType: typeof Advance): boolean => {
       try {
@@ -158,32 +179,93 @@ export const getRules = ({
     },
     airports = (city: City, other: City): boolean =>
       capitalLink.has(city, Airport) && capitalLink.has(other, Airport),
+    // What a route `holder` has to `partner` counts for when a full city chooses one to replace (`:1258-1275`).
+    heldWorth = (holder: City, partner: City): number =>
+      routeWorth({
+        partnerBase: baseTradeOf(partner, { pendingEffectRegistry }),
+        link: capitalLink.connection(
+          holder.player(),
+          holder.tile(),
+          partner.tile()
+        ),
+        airports: airports(holder, partner),
+        domestic: holder.player() === partner.player(),
+      }),
     // `city_add_trade_route` (`city.cpp:1228-1290`): an empty slot is filled; in a full city the weakest route is
-    //  replaced when it's worth no more than the new partner's base trade (unadjusted), the first on a tie. A route to
-    //  a partner the city already trades with is dropped (the original allows a second one carrying other goods).
-    addRoute = (holder: City, partner: City): void => {
-      addTradeRoute(holder, partner, {
+    //  replaced when it's worth no more than the new partner's base trade (unadjusted), the first on a tie. Only a
+    //  route to the same partner with the same goods is dropped, and, in a full city, one of food where it has one
+    //  already. Both cities' goods are looked over again after it, the holder's as out of date (`:1257`, `:1230`).
+    addRoute = (holder: City, partner: City, carried: string): void => {
+      const added = addTradeRoute(holder, partner, {
+        goods: carried,
+        onePerPartner: false,
         limit: (city: City): number =>
           tradeRouteLimit(city, ruleRegistry, tradeRoutesPerCity),
-        replace: (city, routes, newPartner) =>
-          replaceWeakest(
-            (from: City, to: City): number =>
-              to === newPartner
-                ? baseTradeOf(to, { pendingEffectRegistry })
-                : routeWorth({
-                    partnerBase: baseTradeOf(to, { pendingEffectRegistry }),
-                    link: capitalLink.connection(
-                      from.player(),
-                      from.tile(),
-                      to.tile()
-                    ),
-                    airports: airports(from, to),
-                    domestic: from.player() === to.player(),
-                  }),
-            true
-          )(city, routes, newPartner),
+        replace: (city, routes, newPartner) => {
+          if (
+            carried === FOOD &&
+            routes.some((route: TradeRoute): boolean => route.goods() === FOOD)
+          ) {
+            return null;
+          }
+
+          // Every route held is weighed alike, one to the new partner too (it may hold one, with other goods).
+          const [weakest, least] = routes
+            .map((route: TradeRoute): [TradeRoute, number] => [
+              route,
+              heldWorth(city, route.to()),
+            ])
+            .reduce((weakest, route) =>
+              route[1] < weakest[1] ? route : weakest
+            );
+
+          return least <= baseTradeOf(newPartner, { pendingEffectRegistry })
+            ? weakest
+            : null;
+        },
         tradeRouteRegistry,
       });
+
+      if (added === null) {
+        return;
+      }
+
+      tradeGoods.outdate(holder);
+      tradeGoods.refreshIfDue(holder);
+      tradeGoods.refreshIfDue(partner);
+    },
+    // `unit_caravan_trade_return_route` (`unit.cpp:612-650`): of the city's three supplies, one that isn't taken before
+    //  one that is, then the one most wanted by the home city, never what was delivered. Three draws, whatever happens.
+    returnGoods = (city: City, home: City, delivered: string): string | null =>
+      tradeGoods.supplies(city).reduce(
+        (
+          best: { goods: string | null; score: number },
+          { goods: supply, taken }
+        ) => {
+          let score = Math.floor(randomNumberGenerator() * 8);
+
+          if (!taken) {
+            score += 10;
+          }
+
+          if (score > 9) {
+            score += 10 * tradeGoods.demanded(home, supply);
+          }
+
+          return supply !== delivered && score >= best.score
+            ? { goods: supply, score }
+            : best;
+        },
+        { goods: null, score: 0 }
+      ).goods,
+    // `unit_caravan_establish_trade` (`:718-721`): half of what fills the city's food box, whatever it holds already.
+    deliverFood = (city: City): number => {
+      const cityGrowth = cityGrowthRegistry.getByCity(city),
+        food = Math.trunc(cityGrowth.cost().value() / 2);
+
+      cityGrowth.add(new Food(food, 'TradeRoute'));
+
+      return food;
     },
     adjustAttitude = (holder: Player, toward: Player): void => {
       if (holder === toward) {
@@ -213,10 +295,12 @@ export const getRules = ({
 
         const player = unit.player(),
           owner = city.player(),
-          carried = tradeRouteGoods(unit),
+          carried = tradeGoods.carried(unit),
+          isFood = carried === FOOD,
+          demanded = tradeGoods.demanded(city, carried),
           // Drawn every time, as the original draws it whatever the revenue (`unit.cpp:524`).
           roll = Math.floor(randomNumberGenerator() * 10),
-          bonus = deliveryBonus({
+          revenue = deliveryBonus({
             distance: diagonalDistance(home.tile(), city.tile()),
             mapSize: mapSize(
               city.tile().map().width() * city.tile().map().height()
@@ -233,7 +317,7 @@ export const getRules = ({
             destinationSuperhighways: capitalLink.has(city, Superhighways),
             homeSuperhighways: capitalLink.has(home, Superhighways),
             goodsIndex: goods.indexOf(carried),
-            demanded: demanded(city, carried),
+            demanded,
             turn: turn.value(),
             knowsInvention: knows(player, Invention),
             knowsNavigation: knows(player, Navigation),
@@ -241,30 +325,48 @@ export const getRules = ({
             knowsFlight: knows(player, Flight),
             researchCost: researchCost(player),
             roll,
-          });
+          }),
+          bonus = isFood ? 0 : revenue;
 
         adjustAttitude(owner, player);
         adjustAttitude(player, owner);
 
-        playerTreasuryRegistry
-          .getByPlayer(player)
-          .find((treasury) => treasury.yield() === Gold)
-          ?.add(bonus);
+        let food = 0,
+          returned: string | null = null;
 
-        try {
-          playerResearchRegistry
+        if (isFood) {
+          food = deliverFood(city);
+        } else {
+          playerTreasuryRegistry
             .getByPlayer(player)
-            .add(new Research(bonus, 'TradeRoute'));
-        } catch (e) {
-          // A player with no research (a Barbarian) has none to add to.
+            .find((treasury) => treasury.yield() === Gold)
+            ?.add(bonus);
+
+          try {
+            playerResearchRegistry
+              .getByPlayer(player)
+              .add(new Research(bonus, 'TradeRoute'));
+          } catch (e) {
+            // A player with no research (a Barbarian) has none to add to.
+          }
         }
 
         // The original would route a city to itself (a homeless unit whose nearest city is the one it enters); a route
         //  here always joins two cities.
         if (home !== city) {
-          addRoute(home, city);
-          addRoute(city, home);
+          adoptRouteGoods(pendingEffectRegistry, tradeRouteRegistry);
+          addRoute(home, city, carried);
+
+          if (!isFood) {
+            returned = returnGoods(city, home, carried);
+
+            if (returned !== null) {
+              addRoute(city, home, returned);
+            }
+          }
         }
+
+        const delivery: Delivery = { demanded, food, returned };
 
         engine.emit(
           'unit:trade-route-established',
@@ -272,7 +374,8 @@ export const getRules = ({
           home,
           city,
           carried,
-          bonus
+          bonus,
+          delivery
         );
       })
     ),

@@ -13,7 +13,7 @@ export const tradeRoutesPerCity = 3;
 /**
  * The goods a Caravan or Freight can carry, in the original's order (`CommoditySupply`, `src/data/state/city.h:223`),
  *  as keys: what each is called is the renderer's. The index is the original's commodity number, which the demand
- *  bonus reads. Food (a negative commodity) isn't carried here: there are no food caravans.
+ *  bonus and `lib/tradeGoods` read. Food, a negative commodity there, isn't one of them: it's `lib/cityGoods`'s `FOOD`.
  */
 export const goods = [
   'Hides',
@@ -67,7 +67,7 @@ export interface RouteIncomeInput {
 /**
  * What a route gives its city each turn (`city_calc_trade_happiness`, `city.cpp:3670-3690`): (both base trades + 4)
  *  >> 3; the link, at least 1 when both cities have an Airport, and 1 more for this city's Superhighways, adds
- *  link × value / 2; halved for a domestic partner. (A food route, which gives 0, isn't made here.)
+ *  link × value / 2; halved for a domestic partner. A route that carries food gives 0 instead (`:3464`), which its rule sees to.
  */
 export const routeIncome = ({
   base,
@@ -187,7 +187,7 @@ export interface DeliveryBonusInput {
   homeSuperhighways: boolean;
   /** The goods carried (an index into `goods`). */
   goodsIndex: number;
-  /** How many of the destination's three demands are for the goods (0 with goods cosmetic). */
+  /** How many of the destination's three demands are for the goods (`lib/cityGoods`). */
   demanded: number;
   /** The game's turn. */
   turn: number;
