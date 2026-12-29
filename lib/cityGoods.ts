@@ -98,7 +98,7 @@ import Pottery from '@civ-clone/base-science-advance-pottery/Pottery';
 import PowerPlant from '@civ-clone/base-city-improvement-powerplant/PowerPlant';
 import RecyclingCenter from '@civ-clone/base-city-improvement-recyclingcenter/RecyclingCenter';
 import Refrigeration from '@civ-clone/base-science-advance-refrigeration/Refrigeration';
-import SDIDefence from '@civ-clone/base-city-improvement-sdidefence/SDIDefence';
+import SDIDefence from '@civ-clone/base-city-improvement-sdidefence/SdiDefence';
 import SolarPlant from '@civ-clone/base-city-improvement-solarplant/SolarPlant';
 import Spanish from '@civ-clone/base-civilization-spanish/Spanish';
 import Superhighways from '@civ-clone/base-city-improvement-superhighways/Superhighways';
