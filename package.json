@@ -96,7 +96,7 @@
     "@civ-clone/base-diplomacy-declaration-war": "^0.1.0",
     "@civ-clone/base-government-terms": "^0.1.0",
     "@civ-clone/base-government-unit-support": "^0.1.0",
-    "@civ-clone/base-leader-personality": "^0.1.4",
+    "@civ-clone/base-leader-personality": "^0.1.7",
     "@civ-clone/base-leader-trait-aggression": "^0.1.2",
     "@civ-clone/base-leader-trait-militarism": "^0.1.2",
     "@civ-clone/base-route-link": "^0.1.0",
