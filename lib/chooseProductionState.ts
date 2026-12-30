@@ -105,10 +105,8 @@ import {
   CitizenState,
   calculateCitizenState,
 } from '@civ-clone/base-city-happiness/lib/calculateCitizenState';
-import {
-  AggressionScale,
-  MilitarismScale,
-} from '@civ-clone/core-civilization/LeaderScale';
+import { BoldnessScale } from '@civ-clone/base-leader-personality/Scales';
+import { MilitarismScale } from '@civ-clone/core-civilization/LeaderScale';
 import {
   TraitRegistry,
   instance as traitRegistryInstance,
@@ -220,12 +218,13 @@ const sum = (yields: Yield[], include: (cityYield: Yield) => boolean): number =>
  * The leader's `attack`: 1 Aggressive, −1 Friendly (rational), 0 otherwise (as civ2-diplomacy reads it). A player who
  *  stands between two of them counts as the nearer, here and for `civilizeOf` (civ-clone/web-renderer#2454):
  *  `chooseProduction` is the original's whole-number arithmetic (divisions that drop the remainder, shifts, tests
- *  against 0), which a place between would be cut off by, not blended.
+ *  against 0), which a place between would be cut off by, not blended. It's read as how bold the leader is, which goes by
+ *  its aggression until a player is given a place of its own there (civ-clone/web-renderer#2361).
  */
 export const attackOf = (
   player: Player,
   traitRegistry: TraitRegistry = traitRegistryInstance
-): number => roundedPlayerPlace(traitRegistry, player, AggressionScale);
+): number => roundedPlayerPlace(traitRegistry, player, BoldnessScale);
 
 /** The leader's `civilize`: 1 Civilized, −1 Militaristic, 0 otherwise (as civ2-player reads it). */
 export const civilizeOf = (
